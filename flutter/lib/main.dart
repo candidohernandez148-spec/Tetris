@@ -368,6 +368,20 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _togglePause() {
+    final pause = !_paused;
+    setState(() => _paused = pause);
+    if (pause) {
+      unawaited(AndroidServices.stopMusic());
+      if (_soundEnabled) unawaited(AndroidServices.playEffect('pause'));
+    } else {
+      if (_soundEnabled) {
+        unawaited(AndroidServices.playEffect('resume'));
+        unawaited(AndroidServices.startMusic());
+      }
+    }
+  }
+
   Future<void> _returnToMenu() async {
     await AndroidServices.stopMusic();
     if (!mounted) return;
@@ -477,7 +491,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           ),
           IconButton(
             tooltip: _paused ? 'Continuar' : 'Pausar',
-            onPressed: () => setState(() => _paused = !_paused),
+            onPressed: _togglePause,
             icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
           ),
         ],
