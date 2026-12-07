@@ -40,11 +40,24 @@ class AndroidServices {
     }
   }
 
+  static Future<Map<String, dynamic>> getAudioStatus() async {
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>('getAudioStatus');
+      return result ?? const <String, dynamic>{};
+    } on MissingPluginException {
+      return const <String, dynamic>{};
+    } on PlatformException {
+      return const <String, dynamic>{};
+    }
+  }
+
   static Future<void> playMusic(String track) async {
     try {
       await _channel.invokeMethod<void>('playMusic', {'track': track});
     } on MissingPluginException {
       // Música disponible solo en Android.
+    } on PlatformException {
+      // La pantalla de inicio informa cuando faltan recursos de audio.
     }
   }
 
@@ -53,6 +66,8 @@ class AndroidServices {
       await _channel.invokeMethod<void>('playJingle', {'track': track});
     } on MissingPluginException {
       // Los jingles locales solo están disponibles en Android.
+    } on PlatformException {
+      // El jingle ausente no debe interrumpir la partida.
     }
   }
 
