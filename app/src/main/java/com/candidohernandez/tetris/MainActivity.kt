@@ -51,7 +51,8 @@ private enum class GameMode(val title: String, val subtitle: String) {
     CLASSIC("Clásico", "Completa 150 líneas"),
     RACE("Carrera", "Completa 40 líneas lo más rápido posible"),
     SURVIVAL("Supervivencia", "Alcanza 3250 líneas"),
-    TURBO("Turbo", "Del nivel 10 al 30")
+    TURBO("Turbo", "Del nivel 10 al 30"),
+    NES("NES clásico", "Reglas y ritmo de la era de 8 bits")
 }
 
 private data class Piece(val type: Int, val rotation: Int = 0, val x: Int = 3, val y: Int = 0) {
@@ -93,24 +94,31 @@ private data class GameState(
 )
 
 private fun bag(): List<Int> = (0..6).shuffled()
-private fun refill(queue: List<Int>): List<Int> {
+private fun refill(queue: List<Int>, mode: GameMode): List<Int> {
     var result = queue
-    while (result.size < 8) result = result + bag()
+    while (result.size < 8) {
+        result = result + if (mode == GameMode.NES) List(8) { Random.nextInt(7) } else bag()
+    }
     return result
 }
 private fun valid(board: List<List<Int>>, piece: Piece): Boolean =
     piece.cells().all { (x, y) -> x in 0 until COLS && y < ROWS && (y < 0 || board[y][x] == -1) }
 
 private fun freshGame(mode: GameMode, startLevel: Int = 1): GameState {
-    val q = refill(bag())
+    val q = refill(emptyList(), mode)
     val initial = GameState(active = Piece(q.first()), queue = q.drop(1), mode = mode,
-        level = when (mode) { GameMode.TURBO -> 10; GameMode.CLASSIC -> startLevel.coerceIn(1, 15); else -> 1 },
+        level = when (mode) {
+            GameMode.TURBO -> 10
+            GameMode.CLASSIC -> startLevel.coerceIn(1, 15)
+            GameMode.NES -> startLevel.coerceIn(0, 19)
+            else -> 1
+        },
         playing = true)
     return initial
 }
 
 private fun spawn(state: GameState): GameState {
-    val q = refill(state.queue)
+    val q = refill(state.queue, state.mode)
     val piece = Piece(q.first())
     val next = state.copy(active = piece, queue = q.drop(1), holdUsed = false, lastRotate = false)
     return if (valid(next.board, piece)) next else next.copy(playing = false, over = true)
@@ -131,7 +139,7 @@ private fun isTSpin(state: GameState): Boolean {
 }
 
 private fun lock(state: GameState): GameState {
-    val spin = isTSpin(state)
+    val spin = state.mode != GameMode.NES && isTSpin(state)
     if (state.active.cells().any { (_, y) -> y < 0 }) return state.copy(playing = false, over = true)
     val mutable = state.board.map { it.toMutableList() }
     state.active.cells().forEach { (x, y) -> if (y in 0 until ROWS && x in 0 until COLS) mutable[y][x] = state.active.type }
@@ -159,8 +167,14 @@ private fun lock(state: GameState): GameState {
         GameMode.CLASSIC -> (state.level + newLines / 10 - state.lines / 10).coerceAtMost(15)
         GameMode.RACE -> (newLines / 10 + 1).coerceAtMost(15)
         GameMode.TURBO -> (10 + newLines / 10).coerceAtMost(30)
+        GameMode.NES -> (state.level + newLines / 10 - state.lines / 10).coerceAtMost(19)
     }
-    val scored = state.score + 10 + (points + b2bBonus + comboBonus) * state.level
+    val classicPoints = when (cleared) { 1 -> 40; 2 -> 100; 3 -> 300; 4 -> 1200; else -> 0 }
+    val scored = if (state.mode == GameMode.NES) {
+        state.score + classicPoints * (state.level + 1)
+    } else {
+        state.score + 10 + (points + b2bBonus + comboBonus) * state.level
+    }
     val updated = state.copy(
         board = board, score = scored, lines = newLines, level = newLevel,
         combo = combo, bestCombo = maxOf(state.bestCombo, combo), backToBack = if (difficult) true else if (cleared > 0) false else state.backToBack,
@@ -172,6 +186,7 @@ private fun lock(state: GameState): GameState {
         GameMode.RACE -> newLines >= 40
         GameMode.SURVIVAL -> newLines >= 3250
         GameMode.TURBO -> newLevel >= 30 && newLines >= 200
+        GameMode.NES -> false
     }
     return if (goalReached) updated.copy(playing = false, over = true) else spawn(updated)
 }
@@ -205,7 +220,7 @@ private fun holdPiece(state: GameState, enabled: Boolean): GameState {
     if (!enabled || !state.playing || state.over || state.holdUsed) return state
     val current = state.active.type
     return if (state.hold == null) {
-        val q = refill(state.queue)
+        val q = refill(state.queue, state.mode)
         val next = state.copy(hold = current, active = Piece(q.first()), queue = q.drop(1), holdUsed = true, lastRotate = false)
         if (valid(next.board, next.active)) next else next.copy(playing = false, over = true)
     } else {
@@ -267,6 +282,7 @@ private fun TetrisApp() {
             val base = when (game.mode) {
                 GameMode.TURBO -> (260L - (game.level - 10) * 10L).coerceAtLeast(45L)
                 GameMode.CLASSIC -> (850L - (game.level - 1) * 38L).coerceAtLeast(90L)
+                GameMode.NES -> listOf(800L, 717L, 633L, 550L, 467L, 383L, 300L, 217L, 133L, 100L, 83L, 83L, 83L, 67L, 67L, 50L, 33L, 17L, 17L, 17L)[game.level.coerceIn(0, 19)]
                 else -> (780L - (game.level - 1) * 45L).coerceAtLeast(75L)
             }
             delay(base)
@@ -315,12 +331,12 @@ private fun TetrisApp() {
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PreviewCard("RETENER", Modifier.weight(0.9f), game.hold, enabled = holdEnabled && mode != GameMode.CLASSIC)
+                PreviewCard("RETENER", Modifier.weight(0.9f), game.hold, enabled = holdEnabled && mode != GameMode.CLASSIC && mode != GameMode.NES)
                 Box(Modifier.weight(2.8f).fillMaxHeight(0.0f).height(1.dp))
-                PreviewQueue(game.queue.take(showNext), Modifier.weight(1.1f))
+                PreviewQueue(game.queue.take(if (mode == GameMode.NES) 1 else showNext), Modifier.weight(1.1f))
             }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                BoardView(game, ghostEnabled, Modifier.fillMaxHeight().fillMaxWidth())
+                BoardView(game, ghostEnabled && mode != GameMode.NES, Modifier.fillMaxHeight().fillMaxWidth())
                 if (!game.playing || game.over || paused) {
                     Surface(color = Color(0xEE111A2B), shape = RoundedCornerShape(20.dp), modifier = Modifier.padding(20.dp)) {
                         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -357,8 +373,8 @@ private fun TetrisApp() {
                 onRotate = { game = rotate(game, 1) },
                 onRotateBack = { game = rotate(game, -1) },
                 onDrop = { game = hardDrop(game) },
-                onHold = { game = holdPiece(game, holdEnabled) },
-                holdEnabled = holdEnabled
+                onHold = { game = holdPiece(game, holdEnabled && mode != GameMode.NES) },
+                holdEnabled = holdEnabled && mode != GameMode.NES
             )
             Spacer(Modifier.height(4.dp))
         }
@@ -390,7 +406,12 @@ private fun TetrisApp() {
                         prefs.edit().putInt("next_count", showNext).apply()
                     }, valueRange = 1f..5f, steps = 3)
                     Text("Nivel inicial: $startLevel", color = MaterialTheme.colorScheme.onSurface)
-                    Slider(value = startLevel.toFloat(), onValueChange = { startLevel = it.toInt().coerceIn(1, 10) }, valueRange = 1f..10f, steps = 8)
+                    Slider(
+                        value = startLevel.toFloat().coerceIn(if (mode == GameMode.NES) 0f else 1f, if (mode == GameMode.NES) 19f else 10f),
+                        onValueChange = { startLevel = it.toInt().coerceIn(if (mode == GameMode.NES) 0 else 1, if (mode == GameMode.NES) 19 else 10) },
+                        valueRange = if (mode == GameMode.NES) 0f..19f else 1f..10f,
+                        steps = if (mode == GameMode.NES) 18 else 8
+                    )
                 }
             },
             confirmButton = { TextButton(onClick = { settingsOpen = false }) { Text("LISTO") } },
