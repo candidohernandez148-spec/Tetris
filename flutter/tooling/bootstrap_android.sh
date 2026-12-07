@@ -11,6 +11,8 @@ fi
 KOTLIN_DIR="android/app/src/main/kotlin/com/candidohernandez/tetris"
 mkdir -p "$KOTLIN_DIR" android/app/src/main/jniLibs
 cp platform/android/MainActivity.kt "$KOTLIN_DIR/MainActivity.kt"
+mkdir -p test
+cp tooling/widget_test.dart test/widget_test.dart
 
 MANIFEST="android/app/src/main/AndroidManifest.xml"
 if ! grep -q 'android.permission.VIBRATE' "$MANIFEST"; then
