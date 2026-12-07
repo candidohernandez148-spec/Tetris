@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.random.Random
@@ -143,6 +144,15 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TetrisApp() {
     var game by remember { mutableStateOf(newGame()) }
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("tetris_scores", android.content.Context.MODE_PRIVATE) }
+    var bestScore by remember { mutableIntStateOf(preferences.getInt("best_score", 0)) }
+    LaunchedEffect(game.score) {
+        if (game.score > bestScore) {
+            bestScore = game.score
+            preferences.edit().putInt("best_score", bestScore).apply()
+        }
+    }
     val background = Color(0xFF090D19)
     LaunchedEffect(game.playing, game.over, game.level) {
         while (game.playing && !game.over) {
@@ -176,7 +186,7 @@ private fun TetrisApp() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatCard("PUNTOS", game.score.toString(), Modifier.weight(1f))
                 StatCard("LÍNEAS", game.lines.toString(), Modifier.weight(1f))
-                StatCard("RÉCORD", game.score.toString(), Modifier.weight(1f))
+                StatCard("RÉCORD", bestScore.toString(), Modifier.weight(1f))
             }
             Spacer(Modifier.height(14.dp))
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
