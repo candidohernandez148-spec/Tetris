@@ -344,13 +344,16 @@ private fun TetrisApp() {
                                 paused -> "PAUSADO"
                                 game.over && mode == GameMode.RACE && game.lines >= 40 -> "¡CARRERA COMPLETADA!"
                                 game.over && mode == GameMode.MARATHON && game.lines >= 600 -> "¡MARATÓN COMPLETADO!"
-                                game.over && mode == GameMode.CLASSIC && game.lines >= 150 -> "¡CLÁSICO COMPLETADO!"\n                                game.over && mode == GameMode.SURVIVAL && game.lines >= 3250 -> "¡SUPERVIVENCIA COMPLETADA!"\n                                game.over && mode == GameMode.TURBO && game.level >= 30 -> "¡TURBO COMPLETADO!"
+                                game.over && mode == GameMode.CLASSIC && game.lines >= 150 -> "¡CLÁSICO COMPLETADO!"
+                                game.over && mode == GameMode.SURVIVAL && game.lines >= 3250 -> "¡SUPERVIVENCIA COMPLETADA!"
+                                game.over && mode == GameMode.TURBO && game.level >= 30 -> "¡TURBO COMPLETADO!"
                                 game.over -> "FIN DE PARTIDA"
                                 else -> "LISTO PARA JUGAR"
                             }, color = Color.White, fontWeight = FontWeight.Black, fontSize = 19.sp, textAlign = TextAlign.Center)
                             Spacer(Modifier.height(7.dp))
                             Text("${game.score} puntos  ·  ${game.lines} líneas", color = Color(0xFFADB9D0), fontSize = 12.sp)
-                            Text("Piezas: ${game.pieces} · T-Spins: ${game.tSpins}", color = Color(0xFFADB9D0), fontSize = 11.sp)\n                            Text("Mejor combo: ${game.bestCombo} · Tiempo: ${game.seconds}s", color = Color(0xFF64E5E9), fontSize = 11.sp)
+                            Text("Piezas: ${game.pieces} · T-Spins: ${game.tSpins}", color = Color(0xFFADB9D0), fontSize = 11.sp)
+                            Text("Mejor combo: ${game.bestCombo} · Tiempo: ${game.seconds}s", color = Color(0xFF64E5E9), fontSize = 11.sp)
                             Spacer(Modifier.height(12.dp))
                             Button(onClick = {
                                 if (paused && !game.over) paused = false
