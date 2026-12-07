@@ -161,6 +161,7 @@ class MainActivity : FlutterActivity() {
             "move" -> listOf(440 to 28)
             "rotate" -> listOf(660 to 32, 880 to 42)
             "soft_drop" -> listOf(330 to 26)
+            "piece_lock" -> listOf(220 to 48)
             "hard_drop" -> listOf(880 to 48, 440 to 62)
             "hold" -> listOf(523 to 38, 784 to 48)
             "pause" -> listOf(440 to 70, 330 to 100)
