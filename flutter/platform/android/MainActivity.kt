@@ -163,6 +163,8 @@ class MainActivity : FlutterActivity() {
             "soft_drop" -> listOf(330 to 26)
             "hard_drop" -> listOf(880 to 48, 440 to 62)
             "hold" -> listOf(523 to 38, 784 to 48)
+            "pause" -> listOf(440 to 70, 330 to 100)
+            "resume" -> listOf(330 to 55, 440 to 80)
             "line_clear_1" -> listOf(587 to 55, 784 to 75)
             "line_clear_2" -> listOf(659 to 48, 880 to 58, 1047 to 82)
             "line_clear_3" -> listOf(784 to 45, 988 to 55, 1175 to 90)
