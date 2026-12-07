@@ -206,9 +206,14 @@ class _SetupScreenState extends State<SetupScreen> {
                       minimumSize: const Size.fromHeight(52),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                     ),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const HallOfFameScreen()),
-                    ),
+                    onPressed: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const HallOfFameScreen()),
+                      );
+                      if (context.mounted) {
+                        await AndroidServices.playMusic('title_screen');
+                      }
+                    },
                     icon: const Icon(Icons.emoji_events_outlined),
                     label: const Text('HALL OF FAME'),
                   ),
@@ -365,9 +370,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       if (_soundEnabled) unawaited(AndroidServices.playJingle('stage_clear'));
     }
     if (previous != null && !previous.gameOver && next.gameOver) {
+      unawaited(AndroidServices.stopMusic());
       if (_soundEnabled) unawaited(AndroidServices.playJingle('game_over'));
       unawaited(AndroidServices.clearGame());
-      unawaited(AndroidServices.stopMusic());
     }
     if (next.gameOver && !_recordCheckStarted) {
       _recordCheckStarted = true;
