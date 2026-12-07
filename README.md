@@ -4,7 +4,8 @@ Esta rama contiene la migración progresiva a **Flutter + Rust + Kotlin**, toman
 
 - **Flutter:** interfaz, tablero, menús y controles táctiles.
 - **Rust:** motor de juego y reglas de Tetris, expuesto mediante Dart FFI.
-- **Kotlin:** integración Android, sonido, vibración y récords locales.
+- **Kotlin:** puente Android único para música, efectos 8-bit por evento, vibración, ciclo de vida y récords locales.
+- **Audio integrado:** Flutter envía eventos de juego al canal Kotlin (movimiento, giro, retener, caída, líneas, subida de nivel y fin de partida); Kotlin sintetiza los efectos con `AudioTrack`.
 
 ## Estado de la migración
 
