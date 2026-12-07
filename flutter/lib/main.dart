@@ -190,9 +190,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    AndroidServices.isSoundEnabled().then((enabled) {
+    unawaited(AndroidServices.isSoundEnabled().then((enabled) {
       if (mounted) setState(() => _soundEnabled = enabled);
-    });
+    }));
     try {
       _engine = TetrisEngine(
         level: widget.level,
@@ -241,7 +241,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
     if (next.gameOver && !_recordCheckStarted) {
       _recordCheckStarted = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _handleGameOver(next));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_handleGameOver(next));
+      });
     }
   }
 
