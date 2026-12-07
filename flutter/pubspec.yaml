@@ -1,4 +1,4 @@
-name: tetris_mobile
+name: tetris
 description: Reconstrucción móvil del Tetris Pascal con motor Rust.
 publish_to: "none"
 version: 0.1.0+1
