@@ -211,13 +211,25 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void _refresh() {
     final engine = _engine;
     if (engine == null || !mounted) return;
-    setState(() => _snapshot = engine.snapshot());
+    final previous = _snapshot;
+    final next = engine.snapshot();
+    setState(() => _snapshot = next);
+    if (previous != null && next.lastClearedLines > 0 && _soundEnabled) {
+      final frequency = switch (next.lastClearedLines) {
+        1 => 392,
+        2 => 494,
+        3 => 587,
+        _ => 784,
+      };
+      unawaited(AndroidServices.playTone(frequency, durationMs: 110));
+      unawaited(AndroidServices.vibrate());
+    }
   }
 
   void _act(bool Function() action) {
     if (_paused || _snapshot?.gameOver == true) return;
     final changed = action();
-    if (changed) AndroidServices.vibrate();
+    if (changed) unawaited(AndroidServices.vibrate());
     _refresh();
   }
 
@@ -254,7 +266,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             tooltip: _soundEnabled ? 'Desactivar sonido' : 'Activar sonido',
             onPressed: () {
               setState(() => _soundEnabled = !_soundEnabled);
-              AndroidServices.setSoundEnabled(_soundEnabled);
+              unawaited(AndroidServices.setSoundEnabled(_soundEnabled));
             },
             icon: Icon(_soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded),
           ),
