@@ -1,0 +1,418 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'game_engine.dart';
+
+void main() {
+  runApp(const TetrisApp());
+}
+
+class TetrisApp extends StatelessWidget {
+  const TetrisApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const accent = Color(0xFF8DB9B2);
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Tetris',
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF0B1016),
+        colorScheme: const ColorScheme.dark(
+          primary: accent,
+          secondary: Color(0xFFC2A6D8),
+          surface: Color(0xFF141D26),
+        ),
+        textTheme: const TextTheme(
+          headlineMedium: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.2),
+          titleLarge: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      home: const SetupScreen(),
+    );
+  }
+}
+
+class SetupScreen extends StatefulWidget {
+  const SetupScreen({super.key});
+
+  @override
+  State<SetupScreen> createState() => _SetupScreenState();
+}
+
+class _SetupScreenState extends State<SetupScreen> {
+  double _level = 1;
+  double _handicap = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.grid_4x4_rounded, size: 54, color: Color(0xFF8DB9B2)),
+                  const SizedBox(height: 18),
+                  Text('TETRIS', textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineMedium),
+                  const SizedBox(height: 8),
+                  Text('El clásico reconstruido desde sus reglas originales',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white60)),
+                  const SizedBox(height: 42),
+                  _SettingTile(
+                    title: 'Nivel inicial',
+                    value: _level.round().toString(),
+                    child: Slider(
+                      value: _level,
+                      min: 1,
+                      max: 10,
+                      divisions: 9,
+                      label: _level.round().toString(),
+                      onChanged: (value) => setState(() => _level = value),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  _SettingTile(
+                    title: 'Handicap',
+                    value: _handicap.round().toString(),
+                    child: Slider(
+                      value: _handicap,
+                      min: 0,
+                      max: 9,
+                      divisions: 9,
+                      label: _handicap.round().toString(),
+                      onChanged: (value) => setState(() => _handicap = value),
+                    ),
+                  ),
+                  const SizedBox(height: 34),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(56),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    ),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => GameScreen(
+                        level: _level.round(),
+                        handicap: _handicap.round(),
+                      ),
+                    )),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('NUEVA PARTIDA'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingTile extends StatelessWidget {
+  const _SettingTile({required this.title, required this.value, required this.child});
+
+  final String title;
+  final String value;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFF141D26),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600))),
+              Text(value, style: const TextStyle(color: Color(0xFF8DB9B2), fontWeight: FontWeight.w700)),
+            ]),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class GameScreen extends StatefulWidget {
+  const GameScreen({super.key, required this.level, required this.handicap});
+
+  final int level;
+  final int handicap;
+
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
+  TetrisEngine? _engine;
+  GameSnapshot? _snapshot;
+  Timer? _timer;
+  DateTime _lastDrop = DateTime.now();
+  bool _paused = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    try {
+      _engine = TetrisEngine(
+        level: widget.level,
+        handicap: widget.handicap,
+        seed: DateTime.now().microsecondsSinceEpoch,
+      );
+      _refresh();
+      _timer = Timer.periodic(const Duration(milliseconds: 16), _onFrame);
+    } catch (error) {
+      _error = error.toString();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      setState(() => _paused = true);
+    }
+  }
+
+  void _onFrame(Timer timer) {
+    if (_paused || _snapshot == null || _snapshot!.gameOver) return;
+    final now = DateTime.now();
+    if (now.difference(_lastDrop).inMilliseconds >= _snapshot!.gravityIntervalMs) {
+      _lastDrop = now;
+      _engine?.tick();
+      _refresh();
+    }
+  }
+
+  void _refresh() {
+    final engine = _engine;
+    if (engine == null || !mounted) return;
+    setState(() => _snapshot = engine.snapshot());
+  }
+
+  void _act(bool Function() action) {
+    if (_paused || _snapshot?.gameOver == true) return;
+    action();
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    _engine?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_error != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Tetris')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text('No se pudo iniciar el motor Rust.\n\n$_error',
+                textAlign: TextAlign.center),
+          ),
+        ),
+      );
+    }
+    final state = _snapshot;
+    if (state == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('TETRIS'),
+        actions: [
+          IconButton(
+            tooltip: _paused ? 'Continuar' : 'Pausar',
+            onPressed: () => setState(() => _paused = !_paused),
+            icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              child: Row(
+                children: [
+                  _Stat(label: 'PUNTOS', value: state.score.toString()),
+                  _Stat(label: 'LÍNEAS', value: state.lines.toString()),
+                  _Stat(label: 'NIVEL', value: state.level.toString()),
+                  _Stat(label: 'SIGUIENTE', value: state.nextPiece.toString()),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: 12 / 20,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: CustomPaint(
+                      painter: _BoardPainter(state.board),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (_paused || state.gameOver)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  state.gameOver ? 'FIN DE PARTIDA' : 'PAUSA',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(color: const Color(0xFF8DB9B2)),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _Control(icon: Icons.arrow_left_rounded, label: 'IZQ.', onPressed: () => _act(() => _engine!.moveLeft())),
+                  _Control(icon: Icons.rotate_right_rounded, label: 'GIRAR', onPressed: () => _act(() => _engine!.rotate())),
+                  _Control(icon: Icons.arrow_downward_rounded, label: 'BAJAR', onPressed: () => _act(() => _engine!.tick())),
+                  _Control(icon: Icons.arrow_right_rounded, label: 'DER.', onPressed: () => _act(() => _engine!.moveRight())),
+                ],
+              ),
+            ),
+            if (state.gameOver)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('VOLVER AL MENÚ'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Column(
+          children: [
+            Text(label, style: const TextStyle(fontSize: 10, color: Colors.white54, letterSpacing: 1)),
+            const SizedBox(height: 4),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          ],
+        ),
+      );
+}
+
+class _Control extends StatelessWidget {
+  const _Control({required this.icon, required this.label, required this.onPressed});
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          SizedBox(
+            width: 58,
+            height: 54,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                padding: EdgeInsets.zero,
+                backgroundColor: const Color(0xFF1C2B34),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+              onPressed: onPressed,
+              child: Icon(icon, size: 27),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(label, style: const TextStyle(fontSize: 9, color: Colors.white54)),
+        ],
+      );
+}
+
+class _BoardPainter extends CustomPainter {
+  _BoardPainter(this.cells);
+  final List<int> cells;
+
+  static const _colors = <Color>[
+    Color(0xFF18232D),
+    Color(0xFF7FA9B8),
+    Color(0xFFB58DBB),
+    Color(0xFF8FBDA6),
+    Color(0xFFC7A875),
+    Color(0xFF879BCB),
+    Color(0xFFB77F83),
+    Color(0xFF8DB9B2),
+    Color(0xFF687681),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cellWidth = size.width / 12;
+    final cellHeight = size.height / 20;
+    final gap = 1.3;
+    final paint = Paint()..style = PaintingStyle.fill;
+
+    for (var y = 0; y < 20; y++) {
+      for (var x = 0; x < 12; x++) {
+        final value = cells[y * 12 + x];
+        paint.color = value == 0 ? const Color(0xFF111923) : _colors[value.clamp(1, 8)];
+        final rect = RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            x * cellWidth + gap,
+            y * cellHeight + gap,
+            cellWidth - gap * 2,
+            cellHeight - gap * 2,
+          ),
+          const Radius.circular(3),
+        );
+        canvas.drawRRect(rect, paint);
+        if (value != 0) {
+          paint.color = Colors.white.withValues(alpha: 0.12);
+          canvas.drawRRect(rect, paint..style = PaintingStyle.stroke..strokeWidth = 1);
+          paint.style = PaintingStyle.fill;
+        }
+      }
+    }
+    paint
+      ..color = Colors.white.withValues(alpha: 0.12)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(10)),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _BoardPainter oldDelegate) => oldDelegate.cells != cells;
+}
