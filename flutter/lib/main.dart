@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'game_engine.dart';
+import 'android_services.dart';
 
 void main() {
   runApp(const TetrisApp());
@@ -167,12 +168,16 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   Timer? _timer;
   DateTime _lastDrop = DateTime.now();
   bool _paused = false;
+  bool _soundEnabled = true;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    AndroidServices.isSoundEnabled().then((enabled) {
+      if (mounted) setState(() => _soundEnabled = enabled);
+    });
     try {
       _engine = TetrisEngine(
         level: widget.level,
@@ -211,7 +216,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _act(bool Function() action) {
     if (_paused || _snapshot?.gameOver == true) return;
-    action();
+    final changed = action();
+    if (changed) AndroidServices.vibrate();
     _refresh();
   }
 
@@ -244,6 +250,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       appBar: AppBar(
         title: const Text('TETRIS'),
         actions: [
+          IconButton(
+            tooltip: _soundEnabled ? 'Desactivar sonido' : 'Activar sonido',
+            onPressed: () {
+              setState(() => _soundEnabled = !_soundEnabled);
+              AndroidServices.setSoundEnabled(_soundEnabled);
+            },
+            icon: Icon(_soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+          ),
           IconButton(
             tooltip: _paused ? 'Continuar' : 'Pausar',
             onPressed: () => setState(() => _paused = !_paused),
