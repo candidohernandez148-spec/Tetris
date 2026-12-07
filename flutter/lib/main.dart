@@ -265,6 +265,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   Timer? _timer;
   DateTime _lastDrop = DateTime.now();
   bool _paused = false;
+  bool _manualPaused = false;
+  bool _lifecyclePaused = false;
   bool _soundEnabled = true;
   bool _recordCheckStarted = false;
   bool _allowPop = false;
@@ -298,12 +300,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      _lifecyclePaused = true;
       _paused = true;
       unawaited(_saveGame());
       unawaited(AndroidServices.stopMusic());
     } else {
-      if (mounted) setState(() => _paused = false);
-      if (_soundEnabled) unawaited(AndroidServices.startMusic());
+      _lifecyclePaused = false;
+      final remainPaused = _manualPaused;
+      if (mounted) setState(() => _paused = remainPaused);
+      if (!remainPaused && _soundEnabled) unawaited(AndroidServices.startMusic());
     }
   }
 
@@ -369,7 +374,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   void _togglePause() {
-    final pause = !_paused;
+    _manualPaused = !_manualPaused;
+    final pause = _manualPaused || _lifecyclePaused;
     setState(() => _paused = pause);
     if (pause) {
       unawaited(AndroidServices.stopMusic());
