@@ -30,7 +30,8 @@ if ! grep -q 'buildRustAndroid' "$GRADLE"; then
 // Build the Rust gameplay engine for the Android ABIs packaged in this APK.
 val buildRustAndroid by tasks.registering(Exec::class) {
     val repoRoot = rootProject.projectDir.resolve("../..")
-    workingDir = repoRoot
+    val rustProject = repoRoot.resolve("rust/tetris_engine")
+    workingDir = rustProject
     commandLine(
         "cargo", "ndk",
         "-t", "arm64-v8a",
@@ -38,7 +39,6 @@ val buildRustAndroid by tasks.registering(Exec::class) {
         "-t", "x86_64",
         "-o", rootProject.projectDir.resolve("app/src/main/jniLibs").absolutePath,
         "build", "--release",
-        "--manifest-path", repoRoot.resolve("rust/tetris_engine/Cargo.toml").absolutePath,
     )
 }
 tasks.named("preBuild").configure { dependsOn(buildRustAndroid) }
