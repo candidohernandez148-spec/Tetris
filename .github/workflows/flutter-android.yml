@@ -1,5 +1,9 @@
 name: Flutter Android
 
+concurrency:
+  group: flutter-android-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [flutter-rust-kotlin]
