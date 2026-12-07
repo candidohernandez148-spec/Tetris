@@ -108,3 +108,37 @@ Los efectos breves (movimiento, rotación, caída, fijación y limpieza de líne
 La página web confirma nombres, duración y disponibilidad de pistas, pero no se han incorporado archivos de audio al repositorio ni se han validado licencias de redistribución. No se descargaron ni copiaron grabaciones protegidas desde la página. Para implementar y probar la reproducción con las grabaciones seleccionadas, el usuario debe adjuntar los archivos de audio que haya obtenido legítimamente (preferiblemente FLAC o WAV; MP3 también puede utilizarse). Una vez recibidos, se podrán normalizar nombres, convertir a recursos Android compatibles si hace falta, mapearlos a los contextos anteriores e integrar el control de pausa/reanudación y volumen.
 
 Hasta que se aporten esos archivos, la integración de las grabaciones de Game Boy queda pendiente; el audio sintetizado existente sigue siendo provisional y no debe presentarse como la banda sonora original.
+
+
+## Alcance confirmado por el usuario: integrar las 18 pistas de Tetris GB
+
+El usuario confirmó que quiere **todos los sonidos y pistas** del álbum KHInsider de Tetris (GB, gamerip, 1989), no solo las cinco pistas principales. Fuente y listado: https://downloads.khinsider.com/game-soundtracks/album/tetris-gb
+
+Catálogo completo (18 archivos; duración total indicada por la página: 13:54; tamaño publicado: 21 MB MP3 / 57 MB FLAC):
+
+1. Title Screen
+2. A-Type Music (v1.0)
+3. A-Type Music (v1.1)
+4. B-Type Music
+5. C-Type Music
+6. Game Over
+7. Ranking
+8. Stage Clear (B-Type Game)
+9. Level 9 Ending 1 (B-Type Game)
+10. Level 9 Ending 2 (B-Type Game)
+11. Level 9 Ending 3 (B-Type Game)
+12. Level 9 Ending 4 (B-Type Game)
+13. Level 9 Ending 5 (B-Type Game)
+14. Rocket Launch (B-Type Game)
+15. Danger! (2 Player Mode)
+16. Round Over (2 Player Mode)
+17. Game Over (2 Player Mode)
+18. Unknown Jingle
+
+### Requisito de integración
+
+La aplicación debe incorporar el catálogo completo, preservando las 18 pistas como recursos separados, con nombres identificables y reproducción local sin conexión. Las pistas musicales largas se asignarán a menús/partidas; los jingles cortos y resultados se dispararán en eventos apropiados. El contenido de dos jugadores debe conservarse aunque el modo multijugador no esté implementado todavía, sin forzar su reproducción en un contexto incorrecto.
+
+**Bloqueo de recursos:** consultar el índice web no proporciona los archivos de audio como recursos del repositorio. No se han descargado ni incorporado los archivos de KHInsider. Para continuar con la integración real, el usuario debe adjuntar aquí el paquete ZIP o los 18 archivos que haya obtenido y esté autorizado a utilizar. Preferencia técnica: FLAC como fuente maestra; se puede convertir a OGG/Opus o AAC/MP3 según compatibilidad y tamaño del APK. No se debe incluir una descarga automatizada desde KHInsider ni redistribuir audio protegido sin autorización.
+
+Hasta recibir los archivos, el código no debe afirmar que las 18 pistas están integradas. Mantener el motor Flutter + Rust + Kotlin y el funcionamiento offline. La rama de trabajo sigue siendo `flutter-rust-kotlin`; no tocar `main`.
