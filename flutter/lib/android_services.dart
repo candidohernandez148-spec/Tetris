@@ -32,6 +32,14 @@ class AndroidServices {
     }
   }
 
+  static Future<void> playEffect(String event) async {
+    try {
+      await _channel.invokeMethod<void>('playEffect', {'event': event});
+    } on MissingPluginException {
+      // Los efectos nativos solo están disponibles en Android.
+    }
+  }
+
   static Future<void> startMusic() async {
     try {
       await _channel.invokeMethod<void>('startMusic');
