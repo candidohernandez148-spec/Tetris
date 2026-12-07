@@ -81,12 +81,13 @@ class _SetupScreenState extends State<SetupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
+        child: SingleChildScrollView(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -132,11 +133,11 @@ class _SetupScreenState extends State<SetupScreen> {
                       value: _mode,
                       decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
                       items: const [
-                        DropdownMenuItem(value: 0, child: Text('Maratón · sin límite')),
-                        DropdownMenuItem(value: 1, child: Text('Clásico · ritmo tradicional')),
-                        DropdownMenuItem(value: 2, child: Text('Carrera · completar 40 líneas')),
-                        DropdownMenuItem(value: 3, child: Text('Supervivencia · tablero inicial difícil')),
-                        DropdownMenuItem(value: 4, child: Text('Turbo · velocidad extrema')),
+                        DropdownMenuItem(value: 0, child: Text('Maratón · sin límite', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 1, child: Text('Clásico · ritmo tradicional', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 2, child: Text('Carrera · 40 líneas', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 3, child: Text('Supervivencia · obstáculos iniciales', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 4, child: Text('Turbo · velocidad extrema', overflow: TextOverflow.ellipsis)),
                       ],
                       onChanged: (value) { if (value != null) setState(() => _mode = value); },
                     ),
@@ -203,6 +204,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     label: const Text('HALL OF FAME'),
                   ),
                 ],
+                ),
               ),
             ),
           ),
