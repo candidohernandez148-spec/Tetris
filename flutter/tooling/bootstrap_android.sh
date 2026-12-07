@@ -11,6 +11,14 @@ fi
 KOTLIN_DIR="android/app/src/main/kotlin/com/candidohernandez/tetris"
 mkdir -p "$KOTLIN_DIR" android/app/src/main/jniLibs
 cp platform/android/MainActivity.kt "$KOTLIN_DIR/MainActivity.kt"
+
+AUDIO_SOURCE="platform/android/src/main/assets/audio"
+AUDIO_TARGET="android/app/src/main/assets/audio"
+if [[ -d "$AUDIO_SOURCE" ]]; then
+  mkdir -p "$AUDIO_TARGET"
+  cp -a "$AUDIO_SOURCE/." "$AUDIO_TARGET/"
+fi
+
 mkdir -p test
 cp tooling/widget_test.dart test/widget_test.dart
 
