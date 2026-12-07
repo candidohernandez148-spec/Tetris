@@ -16,6 +16,15 @@ Esta rama contiene la migración progresiva a **Flutter + Rust + Kotlin**, toman
 
 El proyecto Android anterior en `app/` se conserva durante la transición. No se eliminará hasta que la nueva aplicación genere un APK y se valide en dispositivo.
 
+
+## Funciones de juego en desarrollo
+
+- **Retener pieza (Hold):** permite guardar la pieza actual e intercambiarla una vez por pieza colocada.
+- **Próximas piezas:** cola de cinco piezas visibles.
+- **Pieza fantasma:** muestra la posición de aterrizaje proyectada.
+- **Modos:** Maratón (partida sin objetivo de líneas), Clásico (gravedad tradicional más pausada), Carrera (objetivo de 40 líneas), Supervivencia (tablero inicial con handicap) y Turbo (gravedad acelerada).
+- La selección de modo y el estado de Hold/cola se guardan junto con la partida para continuarla después.
+
 ## Documentación
 
 Consulta [MIGRACION_FLUTTER_RUST_KOTLIN.md](MIGRACION_FLUTTER_RUST_KOTLIN.md) para las reglas extraídas, decisiones técnicas y fases de trabajo.
