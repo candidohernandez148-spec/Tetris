@@ -60,7 +60,6 @@ pub struct Game {
     current: Piece,
     next_piece: u8,
     level: u32,
-    initial_level: u32,
     next_level_line: u32,
     handicap: u8,
     total_lines: u32,
@@ -103,7 +102,6 @@ impl Game {
             current,
             next_piece,
             level,
-            initial_level: level,
             next_level_line: 20,
             handicap,
             total_lines: 0,
@@ -220,13 +218,12 @@ impl Game {
         }
 
         self.clear_lines();
+        self.score += ((self.current.y as u64 + self.level as u64 * 2) / 2) as u64;
         // Pascal comprueba el anclaje de la pieza: CdmY < 2 (base cero: y < 1).
         if self.current.y < 1 {
             self.game_over = true;
             return;
         }
-
-        self.score += ((self.current.y as u64 + self.level as u64 * 2) / 2) as u64;
         let id = self.next_piece;
         self.next_piece = self.rng.piece();
         let (offsets, max_rotations) = definition(id);
@@ -260,7 +257,7 @@ impl Game {
         }
 
         self.board.fill(0);
-        for (dst_y, row) in kept.iter().enumerate().skip(write_row) {
+        for (dst_y, row) in kept.iter().skip(write_row).enumerate() {
             self.board[dst_y * WIDTH..(dst_y + 1) * WIDTH].copy_from_slice(row);
         }
 
@@ -313,6 +310,15 @@ impl Game {
         let y = HEIGHT - 1;
         for x in 0..WIDTH {
             self.board[y * WIDTH + x] = if holes.contains(&x) { 0 } else { 8 };
+        }
+    }
+
+    #[cfg(test)]
+    fn fill_bottom_rows(&mut self, count: usize) {
+        for y in (HEIGHT - count)..HEIGHT {
+            for x in 0..WIDTH {
+                self.board[y * WIDTH + x] = 8;
+            }
         }
     }
 }
@@ -405,7 +411,7 @@ mod tests {
             game.move_horizontal(-1);
         }
         for (x, _) in Game::cells_for(game.current) {
-            assert!(x >= 0);
+            assert!(x >= 0 && x < WIDTH as i8);
         }
     }
 
@@ -421,10 +427,9 @@ mod tests {
     #[test]
     fn four_line_score_is_awarded_at_level_transition() {
         let mut game = Game::new(1, 0, 9);
-        game.total_lines = 19;
+        game.total_lines = 16;
         game.next_level_line = 20;
-        game.line_counts[3] = 1;
-        game.fill_bottom_row_except(&[]);
+        game.fill_bottom_rows(4);
         game.clear_lines();
         assert_eq!(game.level, 2);
         assert_eq!(game.score, 500);
