@@ -49,6 +49,22 @@ class SetupScreen extends StatefulWidget {
 class _SetupScreenState extends State<SetupScreen> {
   double _level = 1;
   double _handicap = 0;
+  List<int>? _savedGame;
+  bool _checkingSave = true;
+
+  @override
+  void initState() {
+    super.initState();
+    AndroidServices.loadGame().then((state) {
+      if (!mounted) return;
+      setState(() {
+        _savedGame = state;
+        _checkingSave = false;
+      });
+    }).catchError((_) {
+      if (mounted) setState(() => _checkingSave = false);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -103,15 +119,40 @@ class _SetupScreenState extends State<SetupScreen> {
                       minimumSize: const Size.fromHeight(56),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                     ),
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => GameScreen(
-                        level: _level.round(),
-                        handicap: _handicap.round(),
-                      ),
-                    )),
+                    onPressed: () async {
+                      await AndroidServices.clearGame();
+                      if (!mounted) return;
+                      Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => GameScreen(
+                          level: _level.round(),
+                          handicap: _handicap.round(),
+                        ),
+                      ));
+                    },
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Text('NUEVA PARTIDA'),
                   ),
+                  if (_checkingSave) ...[
+                    const SizedBox(height: 12),
+                    const Center(child: CircularProgressIndicator()),
+                  ] else if (_savedGame != null) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                      ),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => GameScreen(
+                          level: _level.round(),
+                          handicap: _handicap.round(),
+                          savedState: _savedGame,
+                        ),
+                      )),
+                      icon: const Icon(Icons.restore_rounded),
+                      label: const Text('CONTINUAR PARTIDA'),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
@@ -167,10 +208,11 @@ class _SettingTile extends StatelessWidget {
 }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.level, required this.handicap});
+  const GameScreen({super.key, required this.level, required this.handicap, this.savedState});
 
   final int level;
   final int handicap;
+  final List<int>? savedState;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -191,13 +233,16 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(AndroidServices.isSoundEnabled().then((enabled) {
-      if (mounted) setState(() => _soundEnabled = enabled);
+      if (!mounted) return;
+      setState(() => _soundEnabled = enabled);
+      if (enabled) unawaited(AndroidServices.startMusic());
     }));
     try {
       _engine = TetrisEngine(
         level: widget.level,
         handicap: widget.handicap,
         seed: DateTime.now().microsecondsSinceEpoch,
+        savedState: widget.savedState,
       );
       _refresh();
       _timer = Timer.periodic(const Duration(milliseconds: 16), _onFrame);
@@ -209,7 +254,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
-      setState(() => _paused = true);
+      _paused = true;
+      unawaited(_saveGame());
+      unawaited(AndroidServices.stopMusic());
+    } else {
+      if (mounted) setState(() => _paused = false);
+      if (_soundEnabled) unawaited(AndroidServices.startMusic());
     }
   }
 
@@ -220,6 +270,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       _lastDrop = now;
       _engine?.tick();
       _refresh();
+      unawaited(_saveGame());
     }
   }
 
@@ -239,6 +290,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       unawaited(AndroidServices.playTone(frequency, durationMs: 110));
       unawaited(AndroidServices.vibrate());
     }
+    if (next.gameOver) {
+      unawaited(AndroidServices.clearGame());
+      unawaited(AndroidServices.stopMusic());
+    }
     if (next.gameOver && !_recordCheckStarted) {
       _recordCheckStarted = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -252,6 +307,29 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final changed = action();
     if (changed) unawaited(AndroidServices.vibrate());
     _refresh();
+    unawaited(_saveGame());
+  }
+
+  Future<void> _saveGame() async {
+    final engine = _engine;
+    final state = _snapshot;
+    if (engine == null || state == null || state.gameOver) return;
+    try {
+      await AndroidServices.saveGame(engine.saveState());
+    } catch (_) {
+      // El juego permanece jugable aunque el almacenamiento local falle.
+    }
+  }
+
+  Future<void> _exitGame() async {
+    if (_paused) {
+      // La pausa no impide guardar ni salir.
+    }
+    setState(() => _paused = true);
+    _timer?.cancel();
+    await _saveGame();
+    await AndroidServices.stopMusic();
+    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _handleGameOver(GameSnapshot state) async {
@@ -320,7 +398,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final state = _snapshot;
     if (state == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(_exitGame());
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('TETRIS'),
         actions: [
@@ -331,6 +414,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               unawaited(AndroidServices.setSoundEnabled(_soundEnabled));
             },
             icon: Icon(_soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+          ),
+          IconButton(
+            tooltip: 'Guardar y salir',
+            onPressed: _exitGame,
+            icon: const Icon(Icons.exit_to_app_rounded),
           ),
           IconButton(
             tooltip: _paused ? 'Continuar' : 'Pausar',
@@ -398,7 +486,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 
