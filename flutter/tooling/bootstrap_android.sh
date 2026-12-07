@@ -14,9 +14,27 @@ cp platform/android/MainActivity.kt "$KOTLIN_DIR/MainActivity.kt"
 
 AUDIO_SOURCE="platform/android/src/main/assets/audio"
 AUDIO_TARGET="android/app/src/main/assets/audio"
-if [[ -d "$AUDIO_SOURCE" ]]; then
+AUDIO_ARCHIVE="$ROOT/../Tetris_audio_integracion.zip"
+
+# Si el paquete se dejó en la raíz del repositorio, extrae automáticamente
+# los OGG en la carpeta de assets que utiliza el host Android.
+if [[ -f "$AUDIO_ARCHIVE" ]]; then
+  TEMP_AUDIO_DIR="$(mktemp -d)"
+  unzip -oq "$AUDIO_ARCHIVE" -d "$TEMP_AUDIO_DIR"
+  PACKAGED_AUDIO="$TEMP_AUDIO_DIR/flutter/platform/android/src/main/assets/audio"
+  if [[ -d "$PACKAGED_AUDIO" ]]; then
+    mkdir -p "$AUDIO_SOURCE"
+    cp -af "$PACKAGED_AUDIO/." "$AUDIO_SOURCE/"
+  fi
+  rm -rf "$TEMP_AUDIO_DIR"
+fi
+
+if [[ -f "$AUDIO_SOURCE/title_screen.ogg" ]]; then
   mkdir -p "$AUDIO_TARGET"
-  cp -a "$AUDIO_SOURCE/." "$AUDIO_TARGET/"
+  cp -af "$AUDIO_SOURCE/." "$AUDIO_TARGET/"
+  echo "Pistas de audio copiadas: $(find "$AUDIO_TARGET" -maxdepth 1 -name '*.ogg' | wc -l)"
+else
+  echo "ADVERTENCIA: faltan las pistas. Coloca Tetris_audio_integracion.zip en la raíz del repositorio y vuelve a ejecutar este script." >&2
 fi
 
 mkdir -p test
