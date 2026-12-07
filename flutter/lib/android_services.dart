@@ -40,11 +40,19 @@ class AndroidServices {
     }
   }
 
-  static Future<void> startMusic() async {
+  static Future<void> playMusic(String track) async {
     try {
-      await _channel.invokeMethod<void>('startMusic');
+      await _channel.invokeMethod<void>('playMusic', {'track': track});
     } on MissingPluginException {
       // Música disponible solo en Android.
+    }
+  }
+
+  static Future<void> playJingle(String track) async {
+    try {
+      await _channel.invokeMethod<void>('playJingle', {'track': track});
+    } on MissingPluginException {
+      // Los jingles locales solo están disponibles en Android.
     }
   }
 
