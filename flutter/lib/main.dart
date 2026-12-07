@@ -324,17 +324,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final previous = _snapshot;
     final next = engine.snapshot();
     setState(() => _snapshot = next);
-    if (previous != null && previous.lastClearedLines == 0 && next.lastClearedLines > 0 && _soundEnabled) {
-      final frequency = switch (next.lastClearedLines) {
-        1 => 392,
-        2 => 494,
-        3 => 587,
-        _ => 784,
-      };
-      unawaited(AndroidServices.playTone(frequency, durationMs: 110));
+    if (previous != null && previous.lastClearedLines == 0 && next.lastClearedLines > 0) {
+      if (_soundEnabled) {
+        unawaited(AndroidServices.playEffect('line_clear_${next.lastClearedLines}'));
+      }
       unawaited(AndroidServices.vibrate());
     }
-    if (next.gameOver) {
+    if (previous != null && next.level > previous.level && _soundEnabled) {
+      unawaited(AndroidServices.playEffect('level_up'));
+    }
+    if (previous != null && !previous.gameOver && next.gameOver) {
+      if (_soundEnabled) unawaited(AndroidServices.playEffect('game_over'));
       unawaited(AndroidServices.clearGame());
       unawaited(AndroidServices.stopMusic());
     }
@@ -346,10 +346,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _act(bool Function() action) {
+  void _act(String sound, bool Function() action) {
     if (_paused || _snapshot?.gameOver == true) return;
     final changed = action();
-    if (changed) unawaited(AndroidServices.vibrate());
+    if (changed) {
+      if (_soundEnabled) unawaited(AndroidServices.playEffect(sound));
+      unawaited(AndroidServices.vibrate());
+    }
     _refresh();
     unawaited(_saveGame());
   }
@@ -548,18 +551,18 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               ),
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: _Control(icon: Icons.swap_horiz_rounded, label: 'RETENER', onPressed: () => _act(() => _engine!.hold())),
+              child: _Control(icon: Icons.swap_horiz_rounded, label: 'RETENER', onPressed: () => _act('hold', () => _engine!.hold())),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 18),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  _Control(icon: Icons.arrow_left_rounded, label: 'IZQ.', onPressed: () => _act(() => _engine!.moveLeft())),
-                  _Control(icon: Icons.rotate_right_rounded, label: 'GIRAR', onPressed: () => _act(() => _engine!.rotate())),
-                  _Control(icon: Icons.arrow_downward_rounded, label: 'BAJAR', onPressed: () => _act(() => _engine!.tick())),
-                  _Control(icon: Icons.vertical_align_bottom_rounded, label: 'CAÍDA', onPressed: () => _act(() => _engine!.hardDrop())),
-                  _Control(icon: Icons.arrow_right_rounded, label: 'DER.', onPressed: () => _act(() => _engine!.moveRight())),
+                  _Control(icon: Icons.arrow_left_rounded, label: 'IZQ.', onPressed: () => _act('move', () => _engine!.moveLeft())),
+                  _Control(icon: Icons.rotate_right_rounded, label: 'GIRAR', onPressed: () => _act('rotate', () => _engine!.rotate())),
+                  _Control(icon: Icons.arrow_downward_rounded, label: 'BAJAR', onPressed: () => _act('soft_drop', () => _engine!.tick())),
+                  _Control(icon: Icons.vertical_align_bottom_rounded, label: 'CAÍDA', onPressed: () => _act('hard_drop', () => _engine!.hardDrop())),
+                  _Control(icon: Icons.arrow_right_rounded, label: 'DER.', onPressed: () => _act('move', () => _engine!.moveRight())),
                 ],
               ),
             ),
