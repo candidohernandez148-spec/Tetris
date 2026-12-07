@@ -56,9 +56,10 @@ class _SetupScreenState extends State<SetupScreen> {
   Future<void> _checkAudioResources() async {
     final status = await AndroidServices.getAudioStatus();
     if (!mounted) return;
-    if (status['hasTitle'] != true) {
+    final count = (status['count'] as num?)?.toInt() ?? 0;
+    if (status['hasTitle'] != true || count < 18) {
       setState(() => _audioWarning =
-          'No se encontraron las pistas de audio. Coloca Tetris_audio_integracion.zip en la carpeta principal del proyecto y ejecuta flutter/tooling/bootstrap_android.sh antes de compilar.');
+          'Faltan pistas de audio ($count de 18). Coloca Tetris_audio_integracion.zip en la carpeta principal del proyecto y ejecuta flutter/tooling/bootstrap_android.sh antes de compilar.');
     }
   }
 
