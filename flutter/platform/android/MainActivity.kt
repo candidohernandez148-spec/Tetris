@@ -99,6 +99,14 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "pauseMusic" -> {
+                        pauseMusic()
+                        result.success(null)
+                    }
+                    "resumeMusic" -> {
+                        resumeMusic()
+                        result.success(null)
+                    }
                     "stopMusic" -> {
                         stopMusic()
                         result.success(null)
@@ -231,6 +239,33 @@ class MainActivity : FlutterActivity() {
             player?.setOnErrorListener(null)
             player?.release()
         } catch (_: Exception) {
+        }
+    }
+
+    private fun pauseMusic() {
+        musicExecutor.execute {
+            synchronized(this) {
+                try {
+                    if (musicPlayer?.isPlaying == true) musicPlayer?.pause()
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    private fun resumeMusic() {
+        musicExecutor.execute {
+            synchronized(this) {
+                try {
+                    val player = musicPlayer
+                    if (player != null && !player.isPlaying) {
+                        player.start()
+                    } else if (player == null && currentMusicAsset != null) {
+                        playMusic(currentMusicAsset!!)
+                    }
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
