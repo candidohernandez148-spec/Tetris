@@ -625,6 +625,54 @@ mod tests {
     }
 
     #[test]
+    fn hold_can_be_used_once_per_piece_and_resets_after_lock() {
+        let mut game = Game::new_mode(1, 0, 123, 0);
+        let original = game.current.id;
+        assert!(game.hold());
+        assert_eq!(game.held_piece, original);
+        assert!(game.hold_used);
+        assert!(!game.hold());
+        while { let mut below = game.current; below.y += 1; game.can_place(below) } {
+            game.current.y += 1;
+        }
+        game.lock_piece();
+        assert!(!game.hold_used);
+        assert!(game.hold());
+    }
+
+    #[test]
+    fn snapshot_contains_a_valid_ghost_and_five_preview_pieces() {
+        let game = Game::new_mode(1, 0, 456, 0);
+        let snapshot = game.snapshot();
+        assert_eq!(snapshot.preview.len(), 5);
+        assert!(snapshot.preview.iter().all(|piece| (1..=7).contains(piece)));
+        for i in 0..4 {
+            assert!(snapshot.ghost_cells[i * 2 + 1] >= snapshot.active_cells[i * 2 + 1]);
+        }
+    }
+
+    #[test]
+    fn game_modes_apply_distinct_gravity_and_survival_handicap() {
+        let marathon = Game::new_mode(1, 0, 7, 0);
+        let classic = Game::new_mode(1, 0, 7, 1);
+        let turbo = Game::new_mode(1, 0, 7, 4);
+        let survival = Game::new_mode(1, 0, 7, 3);
+        assert!(classic.gravity_interval_ms() > marathon.gravity_interval_ms());
+        assert!(turbo.gravity_interval_ms() < marathon.gravity_interval_ms());
+        assert_eq!(survival.handicap, 4);
+    }
+
+    #[test]
+    fn race_mode_finishes_after_forty_lines() {
+        let mut game = Game::new_mode(1, 0, 9, 2);
+        game.total_lines = 39;
+        game.fill_bottom_row_except(&[]);
+        game.clear_lines();
+        game.lock_piece();
+        assert!(game.game_over);
+    }
+
+    #[test]
     fn saved_game_round_trip_preserves_board_piece_score_and_rng() {
         let mut game = Game::new(3, 2, 12345);
         game.move_horizontal(-1);
