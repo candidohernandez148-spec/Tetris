@@ -142,3 +142,18 @@ La aplicación debe incorporar el catálogo completo, preservando las 18 pistas 
 **Bloqueo de recursos:** consultar el índice web no proporciona los archivos de audio como recursos del repositorio. No se han descargado ni incorporado los archivos de KHInsider. Para continuar con la integración real, el usuario debe adjuntar aquí el paquete ZIP o los 18 archivos que haya obtenido y esté autorizado a utilizar. Preferencia técnica: FLAC como fuente maestra; se puede convertir a OGG/Opus o AAC/MP3 según compatibilidad y tamaño del APK. No se debe incluir una descarga automatizada desde KHInsider ni redistribuir audio protegido sin autorización.
 
 Hasta recibir los archivos, el código no debe afirmar que las 18 pistas están integradas. Mantener el motor Flutter + Rust + Kotlin y el funcionamiento offline. La rama de trabajo sigue siendo `flutter-rust-kotlin`; no tocar `main`.
+
+
+## Paquete de audio aportado e integración inicial
+
+El usuario adjuntó `Tetris.zip` con las 18 pistas FLAC del catálogo. Se inspeccionó el ZIP y se verificó que contiene exactamente las 18 pistas enumeradas arriba. Para el empaquetado Android se preparó una conversión local a OGG Vorbis (VBR calidad q4), manteniendo cada pista como archivo independiente. El paquete preparado se entrega como `Tetris_audio_integracion.zip`; su estructura interna coloca los archivos en:
+
+`flutter/platform/android/src/main/assets/audio/`
+
+El bootstrap Android copia esa carpeta a `android/app/src/main/assets/audio/`. Tras copiar el paquete en la raíz del repositorio, debe ejecutarse `bash flutter/tooling/bootstrap_android.sh` antes de compilar.
+
+Nombres de recurso: `title_screen`, `a_type_music_v1_0`, `a_type_music_v1_1`, `b_type_music`, `c_type_music`, `game_over`, `ranking`, `stage_clear`, `level_9_ending_1` a `level_9_ending_5`, `rocket_launch`, `danger_2_player`, `round_over_2_player`, `game_over_2_player` y `unknown_jingle`.
+
+El host Android ahora expone reproducción local mediante `MediaPlayer`: una pista de música en bucle y un jingle independiente sin bucle. Flutter selecciona Title Screen en el menú, A-Type v1.0 en Maratón/Clásico, B-Type en Carrera, C-Type en Supervivencia/Turbo, Ranking en Hall of Fame, Stage Clear al completar 40 líneas en Carrera y Game Over al terminar la partida. Los efectos de pausa/reanudación y controles siguen usando los efectos cortos sintetizados ya existentes, porque el ZIP no contiene pistas independientes identificadas para pausa o reanudación. Las pistas de finales y dos jugadores quedan incluidas en el paquete, reservadas para sus respectivos flujos aún no implementados.
+
+**Estado de entrega:** el código de reproducción y las rutas de integración están en la rama `flutter-rust-kotlin`. El paquete binario de 18 OGG se entrega por separado y todavía debe copiarse al repositorio en la ruta indicada; no se afirma que los recursos binarios estén ya versionados en GitHub ni que el APK se haya compilado o probado en el dispositivo.
