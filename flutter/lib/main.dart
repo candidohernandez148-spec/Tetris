@@ -385,7 +385,7 @@ class _BoardPainter extends CustomPainter {
     for (var y = 0; y < 20; y++) {
       for (var x = 0; x < 12; x++) {
         final value = cells[y * 12 + x];
-        paint.color = value == 0 ? const Color(0xFF111923) : _colors[value.clamp(1, 8)];
+        paint.color = value == 0 ? const Color(0xFF111923) : _colors[value.clamp(1, 8).toInt()];
         final rect = RRect.fromRectAndRadius(
           Rect.fromLTWH(
             x * cellWidth + gap,
@@ -397,7 +397,7 @@ class _BoardPainter extends CustomPainter {
         );
         canvas.drawRRect(rect, paint);
         if (value != 0) {
-          paint.color = Colors.white.withValues(alpha: 0.12);
+          paint.color = Colors.white.withOpacity(0.12);
           canvas.drawRRect(rect, paint..style = PaintingStyle.stroke..strokeWidth = 1);
           paint.style = PaintingStyle.fill;
         }
