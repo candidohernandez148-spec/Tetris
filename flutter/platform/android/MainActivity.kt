@@ -112,7 +112,7 @@ class MainActivity : FlutterActivity() {
     private fun playMusic(track: String) {
         musicExecutor.execute {
             synchronized(this) {
-                if (currentMusicAsset == track && musicPlayer?.isPlaying == true) return@synchronized
+                if (currentMusicAsset == track && musicPlayer != null) return@synchronized
                 releasePlayer(musicPlayer)
                 musicPlayer = null
                 currentMusicAsset = null
