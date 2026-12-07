@@ -229,7 +229,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final previous = _snapshot;
     final next = engine.snapshot();
     setState(() => _snapshot = next);
-    if (previous != null && next.lastClearedLines > 0 && _soundEnabled) {
+    if (previous != null && previous.lastClearedLines == 0 && next.lastClearedLines > 0 && _soundEnabled) {
       final frequency = switch (next.lastClearedLines) {
         1 => 392,
         2 => 494,
