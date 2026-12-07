@@ -53,6 +53,8 @@ Se localizó el proyecto público [Fordi/tetris-nes](https://github.com/Fordi/te
 
 Los archivos de secuencias identificados en esa referencia son `audio/music/music1.asm`, `music2.asm`, `music3.asm`, `music_titlescreen.asm`, `music_bTypeGoalAchieved.asm`, `music_congratulations.asm` y `music_endings.asm`. El propio desensamblado describe comandos de instrumento, duración y tono; no son archivos de audio grabados.
 
+El archivo `main.asm` de esa referencia también identifica efectos separados para: selección de opción, cambio de pantalla de menú, desplazamiento de pieza, Tetris conseguido, rotación, subida de nivel, fijación de pieza, chirp/chirp, limpieza de línea, línea completada, efecto de caída y golpe (`donk`), cortina de fin de partida y cohete de final. La implementación del driver usa varios canales APU (pulso 1, pulso 2, triángulo y ruido); no basta con asignar un tono simple a cada evento.
+
 **Comprobación de identidad:** la ROM proporcionada en este proyecto tiene MD5 `abc988c79708178d7f646111db85d744` y SHA-1 `3c843c49c8d714344f32d6e687a20473192a0277`. No coincide con el MD5 que declara el desensamblado. Por tanto, esa referencia sirve para orientar la investigación del driver y de las secuencias, pero no demuestra que todos sus bytes, arreglos o efectos coincidan con la ROM española subida. Antes de reutilizar tablas hay que comparar y validar la versión exacta.
 
 ## Estado de extracción
