@@ -5,7 +5,7 @@ Esta rama contiene la migración progresiva a **Flutter + Rust + Kotlin**, toman
 - **Flutter:** interfaz, tablero, menús y controles táctiles.
 - **Rust:** motor de juego y reglas de Tetris, expuesto mediante Dart FFI.
 - **Kotlin:** puente Android para audio, vibración, ciclo de vida y récords locales.
-- **Audio provisional:** el código actual genera una melodía y efectos sintetizados con `AudioTrack`; **no son los sonidos originales extraídos de la ROM aportada**. La extracción fiel de la ROM española sigue pendiente de validar y no se presenta como completada.
+- **Audio:** el host Android reproduce música y jingles OGG locales mediante `MediaPlayer`; los efectos de controles/pausa siguen sintetizados con `AudioTrack`. El paquete de 18 pistas convertido desde los FLAC aportados se entrega por separado como `Tetris_audio_integracion.zip` y debe copiarse a la raíz del repositorio antes de ejecutar el bootstrap Android.
 
 ## Estado de la migración
 
@@ -36,5 +36,7 @@ Consulta [MIGRACION_FLUTTER_RUST_KOTLIN.md](MIGRACION_FLUTTER_RUST_KOTLIN.md) pa
 - Flutter/Android: `cd flutter && flutter pub get`
 - Preparar host Android y conexión Rust: `bash flutter/tooling/bootstrap_android.sh`
 - APK: `cd flutter && flutter build apk --debug`
+
+Para añadir la banda sonora: extrae `Tetris_audio_integracion.zip` en la raíz del repositorio (debe crear `flutter/platform/android/src/main/assets/audio/`), vuelve a ejecutar `bash flutter/tooling/bootstrap_android.sh` y después compila el APK.
 
 Requisitos: Flutter estable, Rust estable, cargo-ndk, Android SDK y JDK 17. El mínimo Android se fija en API 27.
