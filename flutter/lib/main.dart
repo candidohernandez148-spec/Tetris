@@ -66,6 +66,7 @@ class _SetupScreenState extends State<SetupScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(AndroidServices.playMusic('title_screen'));
     AndroidServices.loadGame().then((state) {
       if (!mounted) return;
       setState(() {
@@ -140,7 +141,12 @@ class _SetupScreenState extends State<SetupScreen> {
                         DropdownMenuItem(value: 3, child: Text('Supervivencia', maxLines: 1, overflow: TextOverflow.ellipsis)),
                         DropdownMenuItem(value: 4, child: Text('Turbo', maxLines: 1, overflow: TextOverflow.ellipsis)),
                       ],
-                      onChanged: (value) { if (value != null) setState(() => _mode = value); },
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _mode = value);
+                          unawaited(AndroidServices.playJingle('unknown_jingle'));
+                        }
+                      },
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -161,6 +167,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           mode: _mode,
                         ),
                       ));
+                      await AndroidServices.playMusic('title_screen');
                       await _refreshSavedGame();
                     },
                     icon: const Icon(Icons.play_arrow_rounded),
@@ -186,6 +193,7 @@ class _SetupScreenState extends State<SetupScreen> {
                             savedState: state,
                           ),
                         ));
+                        await AndroidServices.playMusic('title_screen');
                         await _refreshSavedGame();
                       },
                       icon: const Icon(Icons.restore_rounded),
@@ -269,6 +277,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   bool _lifecyclePaused = false;
   bool _soundEnabled = true;
   bool _recordCheckStarted = false;
+  bool _victoryPlayed = false;
   bool _allowPop = false;
   bool _exiting = false;
   String? _error;
@@ -280,7 +289,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     unawaited(AndroidServices.isSoundEnabled().then((enabled) {
       if (!mounted) return;
       setState(() => _soundEnabled = enabled);
-      if (enabled) unawaited(AndroidServices.startMusic());
+      if (enabled) unawaited(AndroidServices.playMusic(_musicForMode(_snapshot?.mode ?? widget.mode)));
     }));
     try {
       _engine = TetrisEngine(
@@ -291,6 +300,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         savedState: widget.savedState,
       );
       _refresh();
+      if (_soundEnabled) unawaited(AndroidServices.playMusic(_musicForMode(_snapshot?.mode ?? widget.mode)));
       _timer = Timer.periodic(const Duration(milliseconds: 16), _onFrame);
     } catch (error) {
       _error = error.toString();
@@ -308,9 +318,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       _lifecyclePaused = false;
       final remainPaused = _manualPaused;
       if (mounted) setState(() => _paused = remainPaused);
-      if (!remainPaused && _soundEnabled) unawaited(AndroidServices.startMusic());
+      if (!remainPaused && _soundEnabled) unawaited(AndroidServices.playMusic(_musicForMode(_snapshot?.mode ?? widget.mode)));
     }
   }
+
+  String _musicForMode(int mode) => switch (mode) {
+        2 => 'b_type_music',
+        3 || 4 => 'c_type_music',
+        _ => 'a_type_music_v1_0',
+      };
 
   void _onFrame(Timer timer) {
     if (_paused || _snapshot == null || _snapshot!.gameOver) return;
@@ -341,8 +357,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (previous != null && next.level > previous.level && _soundEnabled) {
       unawaited(AndroidServices.playEffect('level_up'));
     }
+    if (previous != null && next.mode == 2 && previous.lines < 40 && next.lines >= 40 && !_victoryPlayed) {
+      _victoryPlayed = true;
+      _paused = true;
+      if (mounted) setState(() => _paused = true);
+      unawaited(AndroidServices.stopMusic());
+      if (_soundEnabled) unawaited(AndroidServices.playJingle('stage_clear'));
+    }
     if (previous != null && !previous.gameOver && next.gameOver) {
-      if (_soundEnabled) unawaited(AndroidServices.playEffect('game_over'));
+      if (_soundEnabled) unawaited(AndroidServices.playJingle('game_over'));
       unawaited(AndroidServices.clearGame());
       unawaited(AndroidServices.stopMusic());
     }
@@ -386,7 +409,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     } else {
       if (_soundEnabled) {
         unawaited(AndroidServices.playEffect('resume'));
-        unawaited(AndroidServices.startMusic());
+        unawaited(AndroidServices.playMusic(_musicForMode(_snapshot?.mode ?? widget.mode)));
       }
     }
   }
@@ -456,6 +479,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _engine?.dispose();
+    unawaited(AndroidServices.stopMusic());
     super.dispose();
   }
 
@@ -568,7 +592,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
-                  state.gameOver ? 'FIN DE PARTIDA' : 'PAUSA',
+                  state.gameOver ? 'FIN DE PARTIDA' : (_victoryPlayed ? '¡VICTORIA!' : 'PAUSA'),
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(color: const Color(0xFF8DB9B2)),
                 ),
               ),
@@ -589,7 +613,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 ],
               ),
             ),
-            if (state.gameOver)
+            if (state.gameOver || _victoryPlayed)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: FilledButton(
@@ -654,8 +678,25 @@ class _PieceChip extends StatelessWidget {
   );
 }
 
-class HallOfFameScreen extends StatelessWidget {
+class HallOfFameScreen extends StatefulWidget {
   const HallOfFameScreen({super.key});
+
+  @override
+  State<HallOfFameScreen> createState() => _HallOfFameScreenState();
+}
+
+class _HallOfFameScreenState extends State<HallOfFameScreen> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(AndroidServices.playMusic('ranking'));
+  }
+
+  @override
+  void dispose() {
+    unawaited(AndroidServices.stopMusic());
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
