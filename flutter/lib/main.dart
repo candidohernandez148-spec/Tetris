@@ -595,7 +595,7 @@ class _PieceChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: compact ? 20 : 32, height: compact ? 20 : 32,
     alignment: Alignment.center,
-    decoration: BoxDecoration(color: colors[piece.clamp(0, 7)], borderRadius: BorderRadius.circular(5)),
+    decoration: BoxDecoration(color: colors[piece.clamp(0, 7).toInt()], borderRadius: BorderRadius.circular(5)),
     child: Text(piece == 0 ? '—' : '■', style: TextStyle(fontSize: compact ? 10 : 17, color: Colors.white.withOpacity(.9))),
   );
 }
