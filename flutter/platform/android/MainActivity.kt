@@ -15,6 +15,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.math.pow
@@ -23,6 +24,7 @@ class MainActivity : FlutterActivity() {
     private val channelName = "tetris/android"
     private val preferences by lazy { getSharedPreferences("tetris_local", MODE_PRIVATE) }
     private val audioExecutor = Executors.newSingleThreadExecutor()
+    private val audioCleanupExecutor = Executors.newSingleThreadScheduledExecutor()
     private val musicExecutor = Executors.newSingleThreadExecutor()
     @Volatile private var musicPlayer: MediaPlayer? = null
     @Volatile private var jinglePlayer: MediaPlayer? = null
@@ -315,34 +317,46 @@ class MainActivity : FlutterActivity() {
                 }
                 offset += sampleRate * 8 / 1000
             }
-            val track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_GAME)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(sampleRate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build(),
-                )
-                .setBufferSizeInBytes(pcm.size * 2)
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .build()
+            val track = try {
+                AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build(),
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sampleRate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build(),
+                    )
+                    .setBufferSizeInBytes(pcm.size * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build()
+            } catch (_: Exception) {
+                return@execute
+            }
+            var cleanupScheduled = false
             try {
                 val written = track.write(pcm, 0, pcm.size)
                 if (written > 0) {
                     track.play()
                     val durationMs = pcm.size * 1000L / sampleRate
-                    Thread.sleep(durationMs + 12L)
-                    if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
+                    audioCleanupExecutor.schedule({
+                        try {
+                            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
+                        } catch (_: Exception) {
+                        } finally {
+                            track.release()
+                        }
+                    }, durationMs + 25L, TimeUnit.MILLISECONDS)
+                    cleanupScheduled = true
                 }
             } catch (_: Exception) {
             } finally {
-                track.release()
+                if (!cleanupScheduled) track.release()
             }
         }
     }
@@ -427,6 +441,7 @@ class MainActivity : FlutterActivity() {
             jinglePlayer = null
         }
         audioExecutor.shutdownNow()
+        audioCleanupExecutor.shutdown()
         musicExecutor.shutdown()
         super.onDestroy()
     }
