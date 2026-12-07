@@ -9,6 +9,7 @@ Juego de bloques para Android desarrollado en Kotlin y Jetpack Compose, con cont
 - **Carrera:** completa 40 líneas en el menor tiempo posible.
 - **Supervivencia:** alcanza 3250 líneas.
 - **Turbo:** comienza en el nivel 10 y aumenta la velocidad hasta el nivel 30.
+- **NES clásico:** modo retro inspirado en la versión de NES; niveles iniciales 0–19, puntuación clásica por líneas, gravedad progresiva, una sola pieza siguiente y sin Hold, fantasma, T-Spins ni bonificaciones modernas.
 
 ## Mecánicas y estadísticas
 
