@@ -546,4 +546,27 @@ mod tests {
         assert_eq!(game.score, 500);
         assert_eq!(game.total_lines, 20);
     }
+
+    #[test]
+    fn saved_game_round_trip_preserves_board_piece_score_and_rng() {
+        let mut game = Game::new(3, 2, 12345);
+        game.move_horizontal(-1);
+        game.rotate();
+        for _ in 0..8 {
+            game.tick();
+        }
+        game.score = 987;
+        let restored = decode_game(&encode_game(&game)).expect("valid save should restore");
+        let original = game.snapshot();
+        let recovered = restored.snapshot();
+        assert_eq!(recovered.board, original.board);
+        assert_eq!(recovered.active_cells, original.active_cells);
+        assert_eq!(recovered.current_piece, original.current_piece);
+        assert_eq!(recovered.next_piece, original.next_piece);
+        assert_eq!(recovered.level, original.level);
+        assert_eq!(recovered.lines, original.lines);
+        assert_eq!(recovered.score, original.score);
+        assert_eq!(recovered.game_over, original.game_over);
+        assert_eq!(restored.rng.0, game.rng.0);
+    }
 }
