@@ -42,6 +42,11 @@ class MainActivity : FlutterActivity() {
                         if (preferences.getBoolean("sound_enabled", true)) playTone(frequency, duration)
                         result.success(null)
                     }
+                    "playEffect" -> {
+                        val event = call.argument<String>("event") ?: "move"
+                        if (preferences.getBoolean("sound_enabled", true)) playEffect(event)
+                        result.success(null)
+                    }
                     "vibrate" -> {
                         vibrate()
                         result.success(null)
@@ -146,6 +151,65 @@ class MainActivity : FlutterActivity() {
             } catch (_: Exception) {
             } finally {
                 track?.release()
+            }
+        }
+    }
+
+    // Efectos cortos sintetizados con onda cuadrada/pulso, cercanos al timbre APU de NES.
+    private fun playEffect(event: String) {
+        val pattern = when (event) {
+            "move" -> listOf(440 to 28)
+            "rotate" -> listOf(660 to 32, 880 to 42)
+            "soft_drop" -> listOf(330 to 26)
+            "hard_drop" -> listOf(880 to 48, 440 to 62)
+            "hold" -> listOf(523 to 38, 784 to 48)
+            "line_clear_1" -> listOf(587 to 55, 784 to 75)
+            "line_clear_2" -> listOf(659 to 48, 880 to 58, 1047 to 82)
+            "line_clear_3" -> listOf(784 to 45, 988 to 55, 1175 to 90)
+            "line_clear_4" -> listOf(784 to 42, 988 to 42, 1175 to 55, 1568 to 120)
+            "level_up" -> listOf(523 to 55, 659 to 55, 784 to 85, 1047 to 110)
+            "game_over" -> listOf(392 to 90, 330 to 110, 262 to 150, 196 to 220)
+            else -> listOf(440 to 30)
+        }
+        audioExecutor.execute {
+            val sampleRate = 22050
+            val samples = ArrayList<Short>()
+            pattern.forEach { (frequency, durationMs) ->
+                val count = sampleRate * durationMs / 1000
+                for (i in 0 until count) {
+                    val envelope = minOf(1.0, i / 90.0, (count - i) / 180.0).coerceAtLeast(0.0)
+                    val phase = (i * frequency.toLong() * 2L / sampleRate) % 2L
+                    val wave = if (phase == 0L) 1.0 else -1.0
+                    samples.add((wave * envelope * 3600.0).toInt().toShort())
+                }
+                repeat(sampleRate * 8 / 1000) { samples.add(0) }
+            }
+            if (samples.isEmpty()) return@execute
+            val pcm = ShortArray(samples.size) { samples[it] }
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                )
+                .setBufferSizeInBytes(pcm.size * 2)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+            try {
+                track.play()
+                track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
+                track.stop()
+            } catch (_: Exception) {
+            } finally {
+                track.release()
             }
         }
     }
