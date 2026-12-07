@@ -485,7 +485,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 _Stat(label: 'PUNTOS', value: state.score.toString()),
                 _Stat(label: 'LÍNEAS', value: state.lines.toString()),
                 _Stat(label: 'NIVEL', value: state.level.toString()),
-                _Stat(label: 'MODO', value: const ['MARATÓN', 'CLÁSICO', 'CARRERA', 'SUPERV.', 'TURBO'][state.mode.clamp(0, 4)]),
+                _Stat(label: 'MODO', value: const ['MARATÓN', 'CLÁSICO', 'CARRERA', 'SUPERV.', 'TURBO'][state.mode.clamp(0, 4).toInt()]),
               ]),
             ),
             Padding(
