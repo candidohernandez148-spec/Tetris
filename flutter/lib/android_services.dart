@@ -71,6 +71,22 @@ class AndroidServices {
     }
   }
 
+  static Future<void> pauseMusic() async {
+    try {
+      await _channel.invokeMethod<void>('pauseMusic');
+    } on MissingPluginException {
+      // Pausa nativa disponible solo en Android.
+    }
+  }
+
+  static Future<void> resumeMusic() async {
+    try {
+      await _channel.invokeMethod<void>('resumeMusic');
+    } on MissingPluginException {
+      // Reanudación nativa disponible solo en Android.
+    }
+  }
+
   static Future<void> stopMusic() async {
     try {
       await _channel.invokeMethod<void>('stopMusic');
