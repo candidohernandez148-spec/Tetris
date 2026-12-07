@@ -66,6 +66,7 @@ pub struct Game {
     line_counts: [u32; 4], // simples, dobles, triples, cuatro líneas
     score: u64,
     game_over: bool,
+    last_cleared_lines: u8,
     rng: Random,
 }
 
@@ -108,6 +109,7 @@ impl Game {
             line_counts: [0; 4],
             score: 0,
             game_over: false,
+            last_cleared_lines: 0,
             rng,
         }
     }
@@ -207,6 +209,7 @@ impl Game {
         if self.game_over {
             return false;
         }
+        self.last_cleared_lines = 0;
         let mut below = self.current;
         below.y += 1;
         if self.can_place(below) {
@@ -225,7 +228,7 @@ impl Game {
             }
         }
 
-        self.clear_lines();
+        self.last_cleared_lines = self.clear_lines();
         self.score += ((self.current.y as u64 + self.level as u64 * 2) / 2) as u64;
         // Pascal comprueba el anclaje: CdmY < 2; se conserva la coordenada Pascal.
         if self.current.y < 2 {
@@ -245,7 +248,7 @@ impl Game {
         };
     }
 
-    fn clear_lines(&mut self) {
+    fn clear_lines(&mut self) -> u8 {
         let mut kept = [[0u8; WIDTH]; HEIGHT];
         let hidden_row: [u8; WIDTH] = self.board[..WIDTH].try_into().expect("hidden row width");
         let mut write_row = HEIGHT;
@@ -263,7 +266,7 @@ impl Game {
         }
 
         if cleared == 0 {
-            return;
+            return 0;
         }
 
         self.board.fill(0);
@@ -292,6 +295,7 @@ impl Game {
             self.level += 1;
             self.next_level_line += 20;
         }
+        cleared as u8
     }
 
     pub fn gravity_interval_ms(&self) -> u32 {
@@ -318,6 +322,7 @@ impl Game {
             lines: self.total_lines,
             score: self.score,
             game_over: u8::from(self.game_over),
+            last_cleared_lines: self.last_cleared_lines,
             gravity_interval_ms: self.gravity_interval_ms(),
         }
     }
@@ -350,6 +355,7 @@ pub struct Snapshot {
     pub lines: u32,
     pub score: u64,
     pub game_over: u8,
+    pub last_cleared_lines: u8,
     pub gravity_interval_ms: u32,
 }
 
