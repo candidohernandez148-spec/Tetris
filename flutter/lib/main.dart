@@ -52,6 +52,15 @@ class _SetupScreenState extends State<SetupScreen> {
   List<int>? _savedGame;
   bool _checkingSave = true;
 
+  Future<void> _refreshSavedGame() async {
+    try {
+      final state = await AndroidServices.loadGame();
+      if (mounted) setState(() => _savedGame = state);
+    } catch (_) {
+      if (mounted) setState(() => _savedGame = null);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -122,12 +131,14 @@ class _SetupScreenState extends State<SetupScreen> {
                     onPressed: () async {
                       await AndroidServices.clearGame();
                       if (!mounted) return;
-                      Navigator.of(context).push(MaterialPageRoute(
+                      setState(() => _savedGame = null);
+                      await Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => GameScreen(
                           level: _level.round(),
                           handicap: _handicap.round(),
                         ),
                       ));
+                      await _refreshSavedGame();
                     },
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Text('NUEVA PARTIDA'),
@@ -142,13 +153,18 @@ class _SetupScreenState extends State<SetupScreen> {
                         minimumSize: const Size.fromHeight(52),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                       ),
-                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => GameScreen(
-                          level: _level.round(),
-                          handicap: _handicap.round(),
-                          savedState: _savedGame,
-                        ),
-                      )),
+                      onPressed: () async {
+                        final state = _savedGame;
+                        if (state == null) return;
+                        await Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => GameScreen(
+                            level: _level.round(),
+                            handicap: _handicap.round(),
+                            savedState: state,
+                          ),
+                        ));
+                        await _refreshSavedGame();
+                      },
                       icon: const Icon(Icons.restore_rounded),
                       label: const Text('CONTINUAR PARTIDA'),
                     ),
@@ -226,6 +242,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   bool _paused = false;
   bool _soundEnabled = true;
   bool _recordCheckStarted = false;
+  bool _allowPop = false;
+  bool _exiting = false;
   String? _error;
 
   @override
@@ -322,13 +340,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _exitGame() async {
-    if (_paused) {
-      // La pausa no impide guardar ni salir.
-    }
-    setState(() => _paused = true);
+    if (_exiting) return;
+    _exiting = true;
+    if (mounted) setState(() => _paused = true);
     _timer?.cancel();
     await _saveGame();
     await AndroidServices.stopMusic();
+    if (!mounted) return;
+    setState(() => _allowPop = true);
+    await WidgetsBinding.instance.endOfFrame;
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -399,9 +419,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (state == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     return PopScope(
-      canPop: false,
+      canPop: _allowPop,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) unawaited(_exitGame());
+        if (!didPop && !_exiting) unawaited(_exitGame());
       },
       child: Scaffold(
       appBar: AppBar(
