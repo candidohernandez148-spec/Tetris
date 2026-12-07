@@ -1,0 +1,4 @@
+bash flutter/tooling/bootstrap_android.sh
+cd flutter
+flutter pub get
+flutter build apk --debug
