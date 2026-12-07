@@ -14,6 +14,9 @@ cp platform/android/MainActivity.kt "$KOTLIN_DIR/MainActivity.kt"
 mkdir -p test
 cp tooling/widget_test.dart test/widget_test.dart
 
+APP_GRADLE="android/app/build.gradle.kts"
+sed -i "s/minSdk = flutter.minSdkVersion/minSdk = 27/" "$APP_GRADLE"
+
 MANIFEST="android/app/src/main/AndroidManifest.xml"
 if ! grep -q 'android.permission.VIBRATE' "$MANIFEST"; then
   sed -i 's#<manifest xmlns:#<manifest xmlns:#' "$MANIFEST"
