@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'game_engine.dart';
 import 'android_services.dart';
@@ -242,7 +243,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   bool _paused = false;
   bool _soundEnabled = true;
   bool _recordCheckStarted = false;
-  bool _allowPop = false;
   bool _exiting = false;
   String? _error;
 
@@ -346,10 +346,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _timer?.cancel();
     await _saveGame();
     await AndroidServices.stopMusic();
-    if (!mounted) return;
-    setState(() => _allowPop = true);
-    await WidgetsBinding.instance.endOfFrame;
-    if (mounted) Navigator.of(context).pop();
+    // Cierra la actividad Android; al abrir de nuevo, el menú ofrece Continuar.
+    SystemNavigator.pop();
   }
 
   Future<void> _handleGameOver(GameSnapshot state) async {
@@ -419,7 +417,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (state == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     return PopScope(
-      canPop: _allowPop,
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && !_exiting) unawaited(_exitGame());
       },
