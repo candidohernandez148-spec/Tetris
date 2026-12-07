@@ -45,13 +45,11 @@ private val shapes = listOf(
 )
 
 private enum class GameMode(val title: String, val subtitle: String) {
-    MARATHON("Maratón", "Llega a 150 líneas"),
-    SPRINT("Sprint 40", "Completa 40 líneas"),
-    ULTRA("Ultra", "Consigue puntos en 2 minutos"),
-    CLASSIC("Clásico", "Reglas retro"),
-    SURVIVAL("Supervivencia", "Resiste la basura ascendente"),
-    ZEN("Zen", "Juega sin presión"),
-    TURBO("Turbo", "Velocidad extrema")
+    MARATHON("Maratón", "Completa 600 líneas"),
+    CLASSIC("Clásico", "Completa 150 líneas"),
+    RACE("Carrera", "Completa 40 líneas lo más rápido posible"),
+    SURVIVAL("Supervivencia", "Alcanza 3250 líneas"),
+    TURBO("Turbo", "Del nivel 10 al 30")
 }
 
 private data class Piece(val type: Int, val rotation: Int = 0, val x: Int = 3, val y: Int = 0) {
@@ -104,7 +102,7 @@ private fun valid(board: List<List<Int>>, piece: Piece): Boolean =
 private fun freshGame(mode: GameMode, startLevel: Int = 1): GameState {
     val q = refill(bag())
     val initial = GameState(active = Piece(q.first()), queue = q.drop(1), mode = mode,
-        level = if (mode == GameMode.CLASSIC) startLevel.coerceIn(1, 20) else startLevel.coerceIn(1, 15),
+        level = when (mode) { GameMode.TURBO -> 10; GameMode.CLASSIC -> startLevel.coerceIn(1, 15); else -> 1 },
         playing = true)
     return initial
 }
@@ -154,14 +152,25 @@ private fun lock(state: GameState): GameState {
     val combo = if (cleared > 0) state.combo + 1 else -1
     val comboBonus = if (cleared > 0 && combo > 0) combo * 50 else 0
     val newLines = state.lines + cleared
-    val newLevel = if (state.mode == GameMode.CLASSIC) (state.level + newLines / 10 - state.lines / 10).coerceAtMost(20) else (newLines / 10 + 1).coerceAtMost(20)
+    val newLevel = when (state.mode) {
+        GameMode.MARATHON, GameMode.SURVIVAL -> (newLines / 40 + 1).coerceAtMost(15)
+        GameMode.CLASSIC -> (state.level + newLines / 10 - state.lines / 10).coerceAtMost(15)
+        GameMode.RACE -> (newLines / 10 + 1).coerceAtMost(15)
+        GameMode.TURBO -> (10 + newLines / 10).coerceAtMost(30)
+    }
     val scored = state.score + (points + b2bBonus + comboBonus) * state.level
     val updated = state.copy(
         board = board, score = scored, lines = newLines, level = newLevel,
         combo = combo, bestCombo = maxOf(state.bestCombo, combo), backToBack = if (difficult) true else if (cleared > 0) false else state.backToBack,
         pieces = state.pieces + 1, tSpins = state.tSpins + if (spin) 1 else 0
     )
-    val goalReached = (state.mode == GameMode.SPRINT && newLines >= 40) || (state.mode == GameMode.MARATHON && newLines >= 150)
+    val goalReached = when (state.mode) {
+        GameMode.MARATHON -> newLines >= 600
+        GameMode.CLASSIC -> newLines >= 150
+        GameMode.RACE -> newLines >= 40
+        GameMode.SURVIVAL -> newLines >= 3250
+        GameMode.TURBO -> newLevel >= 30 && newLines >= 200
+    }
     return if (goalReached) updated.copy(playing = false, over = true) else spawn(updated)
 }
 
@@ -205,16 +214,7 @@ private fun holdPiece(state: GameState, enabled: Boolean): GameState {
 private fun secondTick(state: GameState): GameState {
     if (!state.playing || state.over) return state
     val nextSeconds = state.seconds + 1
-    if (state.mode == GameMode.ULTRA && state.timeLeft <= 1) return state.copy(seconds = nextSeconds, timeLeft = 0, playing = false, over = true)
-    var next = state.copy(seconds = nextSeconds, timeLeft = if (state.mode == GameMode.ULTRA) state.timeLeft - 1 else state.timeLeft)
-    if (state.mode == GameMode.SURVIVAL && nextSeconds % 20 == 0) {
-        if (next.board.first().any { it >= 0 }) return next.copy(playing = false, over = true)
-        val hole = Random.nextInt(COLS)
-        val garbage = List(COLS) { x -> if (x == hole) -1 else 7 }
-        next = next.copy(board = next.board.drop(1) + listOf(garbage), active = next.active.copy(y = next.active.y - 1))
-        if (!valid(next.board, next.active)) next = next.copy(playing = false, over = true)
-    }
-    return next
+    return state.copy(seconds = nextSeconds)
 }
 
 class MainActivity : ComponentActivity() {
@@ -250,10 +250,9 @@ private fun TetrisApp() {
     LaunchedEffect(game.playing, game.level, game.mode, paused) {
         while (game.playing && !game.over && !paused) {
             val base = when (game.mode) {
-                GameMode.TURBO -> 75L
+                GameMode.TURBO -> (260L - (game.level - 10) * 10L).coerceAtLeast(45L)
                 GameMode.CLASSIC -> (850L - (game.level - 1) * 38L).coerceAtLeast(90L)
-                GameMode.ZEN -> 850L
-                else -> (780L - (game.level - 1) * 55L).coerceAtLeast(75L)
+                else -> (780L - (game.level - 1) * 45L).coerceAtLeast(75L)
             }
             delay(base)
             game = tick(game)
@@ -297,7 +296,7 @@ private fun TetrisApp() {
                 StatCard("PUNTOS", game.score.toString(), Modifier.weight(1f))
                 StatCard("LÍNEAS", game.lines.toString(), Modifier.weight(1f))
                 StatCard("NIVEL", game.level.toString(), Modifier.weight(1f))
-                StatCard(if (mode == GameMode.ULTRA) "TIEMPO" else "RÉCORD", if (mode == GameMode.ULTRA) "${game.timeLeft}s" else best.toString(), Modifier.weight(1f))
+                StatCard(if (mode == GameMode.RACE) "TIEMPO" else "RÉCORD", if (mode == GameMode.RACE) "${game.seconds}s" else best.toString(), Modifier.weight(1f))
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -312,15 +311,15 @@ private fun TetrisApp() {
                         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(when {
                                 paused -> "PAUSADO"
-                                game.over && mode == GameMode.SPRINT && game.lines >= 40 -> "¡40 LÍNEAS!"
-                                game.over && mode == GameMode.MARATHON && game.lines >= 150 -> "¡MARATÓN COMPLETADO!"
-                                game.over && mode == GameMode.ULTRA -> "TIEMPO TERMINADO"
+                                game.over && mode == GameMode.RACE && game.lines >= 40 -> "¡CARRERA COMPLETADA!"
+                                game.over && mode == GameMode.MARATHON && game.lines >= 600 -> "¡MARATÓN COMPLETADO!"
+                                game.over && mode == GameMode.CLASSIC && game.lines >= 150 -> "¡CLÁSICO COMPLETADO!"\n                                game.over && mode == GameMode.SURVIVAL && game.lines >= 3250 -> "¡SUPERVIVENCIA COMPLETADA!"\n                                game.over && mode == GameMode.TURBO && game.level >= 30 -> "¡TURBO COMPLETADO!"
                                 game.over -> "FIN DE PARTIDA"
                                 else -> "LISTO PARA JUGAR"
                             }, color = Color.White, fontWeight = FontWeight.Black, fontSize = 19.sp, textAlign = TextAlign.Center)
                             Spacer(Modifier.height(7.dp))
                             Text("${game.score} puntos  ·  ${game.lines} líneas", color = Color(0xFFADB9D0), fontSize = 12.sp)
-                            if (game.combo > 1) Text("Mejor combo: ${game.bestCombo}", color = Color(0xFF64E5E9), fontSize = 12.sp)
+                            Text("Piezas: ${game.pieces} · T-Spins: ${game.tSpins}", color = Color(0xFFADB9D0), fontSize = 11.sp)\n                            Text("Mejor combo: ${game.bestCombo} · Tiempo: ${game.seconds}s", color = Color(0xFF64E5E9), fontSize = 11.sp)
                             Spacer(Modifier.height(12.dp))
                             Button(onClick = {
                                 if (paused && !game.over) paused = false
