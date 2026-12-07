@@ -29,6 +29,9 @@ final class _NativeSnapshot extends Struct {
   @Uint8()
   external int gameOver;
 
+  @Uint8()
+  external int lastClearedLines;
+
   @Uint32()
   external int gravityIntervalMs;
 }
@@ -60,6 +63,7 @@ class GameSnapshot {
     required this.lines,
     required this.score,
     required this.gameOver,
+    required this.lastClearedLines,
     required this.gravityIntervalMs,
   });
 
@@ -71,6 +75,7 @@ class GameSnapshot {
   final int lines;
   final int score;
   final bool gameOver;
+  final int lastClearedLines;
   final int gravityIntervalMs;
 }
 
@@ -125,6 +130,7 @@ class TetrisEngine {
       lines: native.lines,
       score: native.score,
       gameOver: native.gameOver != 0,
+      lastClearedLines: native.lastClearedLines,
       gravityIntervalMs: native.gravityIntervalMs,
     );
   }
