@@ -3,8 +3,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-
 import 'game_engine.dart';
 import 'android_services.dart';
 
@@ -53,6 +51,16 @@ class _SetupScreenState extends State<SetupScreen> {
   int _mode = 0;
   List<int>? _savedGame;
   bool _checkingSave = true;
+  String? _audioWarning;
+
+  Future<void> _checkAudioResources() async {
+    final status = await AndroidServices.getAudioStatus();
+    if (!mounted) return;
+    if (status['hasTitle'] != true) {
+      setState(() => _audioWarning =
+          'No se encontraron las pistas de audio. Coloca Tetris_audio_integracion.zip en la carpeta principal del proyecto y ejecuta flutter/tooling/bootstrap_android.sh antes de compilar.');
+    }
+  }
 
   Future<void> _refreshSavedGame() async {
     try {
@@ -67,6 +75,7 @@ class _SetupScreenState extends State<SetupScreen> {
   void initState() {
     super.initState();
     unawaited(AndroidServices.playMusic('title_screen'));
+    unawaited(_checkAudioResources());
     AndroidServices.loadGame().then((state) {
       if (!mounted) return;
       setState(() {
@@ -100,7 +109,26 @@ class _SetupScreenState extends State<SetupScreen> {
                   Text('El clásico reconstruido desde sus reglas originales',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white60)),
-                  const SizedBox(height: 42),
+                  const SizedBox(height: 24),
+                  if (_audioWarning != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF3A2B19),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFB98A49)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.volume_off_rounded, color: Color(0xFFFFC979)),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(_audioWarning!, style: const TextStyle(fontSize: 12))),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
                   _SettingTile(
                     title: 'Nivel inicial',
                     value: _level.round().toString(),
@@ -320,12 +348,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       _lifecyclePaused = true;
       _paused = true;
       unawaited(_saveGame());
-      unawaited(AndroidServices.stopMusic());
+      unawaited(AndroidServices.pauseMusic());
     } else {
       _lifecyclePaused = false;
       final remainPaused = _manualPaused;
       if (mounted) setState(() => _paused = remainPaused);
-      if (!remainPaused && _soundEnabled) unawaited(AndroidServices.playMusic(_musicForMode(_snapshot?.mode ?? widget.mode)));
+      if (!remainPaused && _soundEnabled) unawaited(AndroidServices.resumeMusic());
     }
   }
 
@@ -411,33 +439,27 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final pause = _manualPaused || _lifecyclePaused;
     setState(() => _paused = pause);
     if (pause) {
-      unawaited(AndroidServices.stopMusic());
+      unawaited(AndroidServices.pauseMusic());
       if (_soundEnabled) unawaited(AndroidServices.playEffect('pause'));
     } else {
       if (_soundEnabled) {
         unawaited(AndroidServices.playEffect('resume'));
-        unawaited(AndroidServices.playMusic(_musicForMode(_snapshot?.mode ?? widget.mode)));
+        unawaited(AndroidServices.resumeMusic());
       }
     }
   }
 
   Future<void> _returnToMenu() async {
+    if (_exiting) return;
+    _exiting = true;
+    _timer?.cancel();
+    if (mounted) setState(() => _paused = true);
+    await _saveGame();
     await AndroidServices.stopMusic();
     if (!mounted) return;
     setState(() => _allowPop = true);
     await WidgetsBinding.instance.endOfFrame;
     if (mounted) Navigator.of(context).pop();
-  }
-
-  Future<void> _exitGame() async {
-    if (_exiting) return;
-    _exiting = true;
-    if (mounted) setState(() => _paused = true);
-    _timer?.cancel();
-    await _saveGame();
-    await AndroidServices.stopMusic();
-    // Cierra la actividad Android; al abrir de nuevo, el menú ofrece Continuar.
-    SystemNavigator.pop();
   }
 
   Future<void> _handleGameOver(GameSnapshot state) async {
@@ -510,7 +532,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     return PopScope(
       canPop: _allowPop,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && !_exiting) unawaited(_exitGame());
+        if (!didPop && !_exiting) unawaited(_returnToMenu());
       },
       child: Scaffold(
       appBar: AppBar(
@@ -522,7 +544,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               setState(() => _soundEnabled = !_soundEnabled);
               unawaited(AndroidServices.setSoundEnabled(_soundEnabled));
               if (_soundEnabled) {
-                unawaited(AndroidServices.playMusic(_musicForMode(state.mode)));
+                if (_paused) {
+                  unawaited(AndroidServices.resumeMusic());
+                } else {
+                  unawaited(AndroidServices.playMusic(_musicForMode(state.mode)));
+                }
               } else {
                 unawaited(AndroidServices.stopMusic());
               }
@@ -530,9 +556,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             icon: Icon(_soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded),
           ),
           IconButton(
-            tooltip: 'Guardar y salir',
-            onPressed: _exitGame,
-            icon: const Icon(Icons.exit_to_app_rounded),
+            tooltip: 'Volver al menú principal',
+            onPressed: _returnToMenu,
+            icon: const Icon(Icons.home_rounded),
           ),
           IconButton(
             tooltip: _paused ? 'Continuar' : 'Pausar',
