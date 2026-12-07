@@ -8,8 +8,17 @@ final class _NativeSnapshot extends Struct {
   external Array<Uint8> board;
 
   @Array(8)
-  external Array<Int32>
-      activeCells;
+  external Array<Int32> activeCells;
+  @Array(8)
+  external Array<Int32> ghostCells;
+  @Array(5)
+  external Array<Uint8> preview;
+  @Uint8()
+  external int heldPiece;
+  @Uint8()
+  external int holdUsed;
+  @Uint8()
+  external int mode;
 
   @Uint8()
   external int currentPiece;
@@ -36,8 +45,8 @@ final class _NativeSnapshot extends Struct {
   external int gravityIntervalMs;
 }
 
-typedef _CreateNative = Pointer<Void> Function(Uint8, Uint8, Uint64);
-typedef _CreateDart = Pointer<Void> Function(int, int, int);
+typedef _CreateNative = Pointer<Void> Function(Uint8, Uint8, Uint64, Uint8);
+typedef _CreateDart = Pointer<Void> Function(int, int, int, int);
 typedef _DestroyNative = Void Function(Pointer<Void>);
 typedef _DestroyDart = void Function(Pointer<Void>);
 typedef _MoveNative = Uint8 Function(Pointer<Void>, Int8);
@@ -75,6 +84,11 @@ class GameSnapshot {
   final List<int> activeCells;
   final int currentPiece;
   final int nextPiece;
+  final List<int> preview;
+  final List<int> ghostCells;
+  final int heldPiece;
+  final bool holdUsed;
+  final int mode;
   final int level;
   final int lines;
   final int score;
@@ -84,7 +98,7 @@ class GameSnapshot {
 }
 
 class TetrisEngine {
-  TetrisEngine({required int level, required int handicap, required int seed, List<int>? savedState}) {
+  TetrisEngine({required int level, required int handicap, required int seed, int mode = 0, List<int>? savedState}) {
     if (!Platform.isAndroid) {
       throw UnsupportedError('El motor nativo está preparado para Android.');
     }
@@ -96,6 +110,8 @@ class TetrisEngine {
     _rotate =
         library.lookupFunction<_ActionNative, _ActionDart>('tetris_rotate');
     _tick = library.lookupFunction<_ActionNative, _ActionDart>('tetris_tick');
+    _hold = library.lookupFunction<_ActionNative, _ActionDart>('tetris_hold');
+    _hardDrop = library.lookupFunction<_ActionNative, _ActionDart>('tetris_hard_drop');
     _readSnapshot = library
         .lookupFunction<_SnapshotNative, _SnapshotDart>('tetris_snapshot');
     _save = library.lookupFunction<_SaveNative, _SaveDart>('tetris_save');
@@ -111,7 +127,7 @@ class TetrisEngine {
         calloc.free(bytes);
       }
     } else {
-      _game = _create(level, handicap, seed);
+      _game = _create(level, handicap, seed, mode);
     }
     if (_game == nullptr) {
       throw StateError('No se pudo crear el motor Rust.');
@@ -124,6 +140,8 @@ class TetrisEngine {
   late final _MoveDart _move;
   late final _ActionDart _rotate;
   late final _ActionDart _tick;
+  late final _ActionDart _hold;
+  late final _ActionDart _hardDrop;
   late final _SnapshotDart _readSnapshot;
   late final _SaveDart _save;
   late final _RestoreDart _restore;
@@ -135,13 +153,15 @@ class TetrisEngine {
   bool moveRight() => !_disposed && _move(_game, 1) == 1;
   bool rotate() => !_disposed && _rotate(_game) == 1;
   bool tick() => !_disposed && _tick(_game) == 1;
+  bool hold() => !_disposed && _hold(_game) == 1;
+  bool hardDrop() => !_disposed && _hardDrop(_game) == 1;
 
   List<int> saveState() {
     if (_disposed) throw StateError('El motor ya fue liberado.');
-    final buffer = calloc<Uint8>(320);
+    final buffer = calloc<Uint8>(384);
     try {
-      final length = _save(_game, buffer, 320);
-      if (length <= 0 || length > 320) {
+      final length = _save(_game, buffer, 384);
+      if (length <= 0 || length > 384) {
         throw StateError('No se pudo guardar la partida.');
       }
       return List<int>.generate(length, (i) => buffer[i]);
@@ -158,6 +178,11 @@ class TetrisEngine {
     return GameSnapshot(
       board: List<int>.generate(252, (i) => native.board[i]),
       activeCells: List<int>.generate(8, (i) => native.activeCells[i]),
+      ghostCells: List<int>.generate(8, (i) => native.ghostCells[i]),
+      preview: List<int>.generate(5, (i) => native.preview[i]),
+      heldPiece: native.heldPiece,
+      holdUsed: native.holdUsed != 0,
+      mode: native.mode,
       currentPiece: native.currentPiece,
       nextPiece: native.nextPiece,
       level: native.level,
