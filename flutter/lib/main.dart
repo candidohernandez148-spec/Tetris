@@ -130,10 +130,11 @@ class _SetupScreenState extends State<SetupScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                     ),
                     onPressed: () async {
+                      final navigator = Navigator.of(context);
                       await AndroidServices.clearGame();
                       if (!mounted) return;
                       setState(() => _savedGame = null);
-                      await Navigator.of(context).push(MaterialPageRoute(
+                      await navigator.push(MaterialPageRoute(
                         builder: (_) => GameScreen(
                           level: _level.round(),
                           handicap: _handicap.round(),
