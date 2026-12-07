@@ -282,7 +282,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             Expanded(
               child: Center(
                 child: AspectRatio(
-                  aspectRatio: 12 / 20,
+                  aspectRatio: 12 / 21,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: CustomPaint(
@@ -392,11 +392,11 @@ class _BoardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final cellWidth = size.width / 12;
-    final cellHeight = size.height / 20;
+    final cellHeight = size.height / 21;
     final gap = 1.3;
     final paint = Paint()..style = PaintingStyle.fill;
 
-    for (var y = 0; y < 20; y++) {
+    for (var y = 0; y < 21; y++) {
       for (var x = 0; x < 12; x++) {
         final value = cells[y * 12 + x];
         paint.color = value == 0 ? const Color(0xFF111923) : _colors[value.clamp(1, 8).toInt()];
