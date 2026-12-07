@@ -50,6 +50,7 @@ class SetupScreen extends StatefulWidget {
 class _SetupScreenState extends State<SetupScreen> {
   double _level = 1;
   double _handicap = 0;
+  int _mode = 0;
   List<int>? _savedGame;
   bool _checkingSave = true;
 
@@ -123,7 +124,24 @@ class _SetupScreenState extends State<SetupScreen> {
                       onChanged: (value) => setState(() => _handicap = value),
                     ),
                   ),
-                  const SizedBox(height: 34),
+                  const SizedBox(height: 18),
+                  _SettingTile(
+                    title: 'Modo de juego',
+                    value: const ['Maratón', 'Clásico', 'Carrera · 40 líneas', 'Supervivencia', 'Turbo'][_mode],
+                    child: DropdownButtonFormField<int>(
+                      value: _mode,
+                      decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
+                      items: const [
+                        DropdownMenuItem(value: 0, child: Text('Maratón · sin límite')),
+                        DropdownMenuItem(value: 1, child: Text('Clásico · ritmo tradicional')),
+                        DropdownMenuItem(value: 2, child: Text('Carrera · completar 40 líneas')),
+                        DropdownMenuItem(value: 3, child: Text('Supervivencia · tablero inicial difícil')),
+                        DropdownMenuItem(value: 4, child: Text('Turbo · velocidad extrema')),
+                      ],
+                      onChanged: (value) { if (value != null) setState(() => _mode = value); },
+                    ),
+                  ),
+                  const SizedBox(height: 24),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(56),
@@ -138,6 +156,7 @@ class _SetupScreenState extends State<SetupScreen> {
                         builder: (_) => GameScreen(
                           level: _level.round(),
                           handicap: _handicap.round(),
+                          mode: _mode,
                         ),
                       ));
                       await _refreshSavedGame();
@@ -226,10 +245,11 @@ class _SettingTile extends StatelessWidget {
 }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.level, required this.handicap, this.savedState});
+  const GameScreen({super.key, required this.level, required this.handicap, this.mode = 0, this.savedState});
 
   final int level;
   final int handicap;
+  final int mode;
   final List<int>? savedState;
 
   @override
@@ -262,6 +282,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         level: widget.level,
         handicap: widget.handicap,
         seed: DateTime.now().microsecondsSinceEpoch,
+        mode: widget.mode,
         savedState: widget.savedState,
       );
       _refresh();
@@ -459,15 +480,21 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              child: Row(
-                children: [
-                  _Stat(label: 'PUNTOS', value: state.score.toString()),
-                  _Stat(label: 'LÍNEAS', value: state.lines.toString()),
-                  _Stat(label: 'NIVEL', value: state.level.toString()),
-                  _Stat(label: 'SIGUIENTE', value: state.nextPiece.toString()),
-                ],
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Row(children: [
+                _Stat(label: 'PUNTOS', value: state.score.toString()),
+                _Stat(label: 'LÍNEAS', value: state.lines.toString()),
+                _Stat(label: 'NIVEL', value: state.level.toString()),
+                _Stat(label: 'MODO', value: const ['MARATÓN', 'CLÁSICO', 'CARRERA', 'SUPERV.', 'TURBO'][state.mode.clamp(0, 4)]),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Row(children: [
+                Expanded(child: _PiecePreview(title: 'RETENER', piece: state.heldPiece, subtitle: state.holdUsed ? 'Usado' : 'Disponible')),
+                const SizedBox(width: 10),
+                Expanded(child: _QueuePreview(pieces: state.preview)),
+              ]),
             ),
             Expanded(
               child: Center(
@@ -476,7 +503,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: CustomPaint(
-                      painter: _BoardPainter(state.board),
+                      painter: _BoardPainter(state.board, state.ghostCells),
                       child: const SizedBox.expand(),
                     ),
                   ),
@@ -492,13 +519,18 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              padding: const EdgeInsets.only(top: 6),
+              child: _Control(icon: Icons.swap_horiz_rounded, label: 'RETENER', onPressed: () => _act(() => _engine!.hold())),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 18),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   _Control(icon: Icons.arrow_left_rounded, label: 'IZQ.', onPressed: () => _act(() => _engine!.moveLeft())),
                   _Control(icon: Icons.rotate_right_rounded, label: 'GIRAR', onPressed: () => _act(() => _engine!.rotate())),
                   _Control(icon: Icons.arrow_downward_rounded, label: 'BAJAR', onPressed: () => _act(() => _engine!.tick())),
+                  _Control(icon: Icons.vertical_align_bottom_rounded, label: 'CAÍDA', onPressed: () => _act(() => _engine!.hardDrop())),
                   _Control(icon: Icons.arrow_right_rounded, label: 'DER.', onPressed: () => _act(() => _engine!.moveRight())),
                 ],
               ),
@@ -518,6 +550,55 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 }
 
+
+class _PiecePreview extends StatelessWidget {
+  const _PiecePreview({required this.title, required this.piece, required this.subtitle});
+  final String title;
+  final int piece;
+  final String subtitle;
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 62, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+    decoration: BoxDecoration(color: const Color(0xFF141D26), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white10)),
+    child: Row(children: [
+      Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text(title, style: const TextStyle(fontSize: 9, color: Colors.white54, letterSpacing: 1)),
+        Text(subtitle, style: const TextStyle(fontSize: 10, color: Colors.white38)),
+      ]),
+      const Spacer(),
+      _PieceChip(piece: piece),
+    ]),
+  );
+}
+
+class _QueuePreview extends StatelessWidget {
+  const _QueuePreview({required this.pieces});
+  final List<int> pieces;
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 62, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    decoration: BoxDecoration(color: const Color(0xFF141D26), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white10)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('PRÓXIMAS', style: TextStyle(fontSize: 9, color: Colors.white54, letterSpacing: 1)),
+      const Spacer(),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: pieces.map((p) => _PieceChip(piece: p, compact: true)).toList()),
+    ]),
+  );
+}
+
+class _PieceChip extends StatelessWidget {
+  const _PieceChip({required this.piece, this.compact = false});
+  final int piece;
+  final bool compact;
+  static const colors = [Color(0xFF26333D), Color(0xFF7FA9B8), Color(0xFFB58DBB), Color(0xFF8FBDA6), Color(0xFFC7A875), Color(0xFF879BCB), Color(0xFFB77F83), Color(0xFF8DB9B2)];
+  @override
+  Widget build(BuildContext context) => Container(
+    width: compact ? 20 : 32, height: compact ? 20 : 32,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(color: colors[piece.clamp(0, 7)], borderRadius: BorderRadius.circular(5)),
+    child: Text(piece == 0 ? '—' : '■', style: TextStyle(fontSize: compact ? 10 : 17, color: Colors.white.withOpacity(.9))),
+  );
+}
 
 class HallOfFameScreen extends StatelessWidget {
   const HallOfFameScreen({super.key});
@@ -610,8 +691,9 @@ class _Control extends StatelessWidget {
 }
 
 class _BoardPainter extends CustomPainter {
-  _BoardPainter(this.cells);
+  _BoardPainter(this.cells, this.ghostCells);
   final List<int> cells;
+  final List<int> ghostCells;
 
   static const _colors = <Color>[
     Color(0xFF18232D),
@@ -635,6 +717,7 @@ class _BoardPainter extends CustomPainter {
     for (var y = 0; y < 21; y++) {
       for (var x = 0; x < 12; x++) {
         final value = cells[y * 12 + x];
+        final isGhost = value == 0 && List.generate(4, (i) => ghostCells[i * 2] == x && ghostCells[i * 2 + 1] == y).any((v) => v);
         paint.color = value == 0 ? const Color(0xFF111923) : _colors[value.clamp(1, 8).toInt()];
         final rect = RRect.fromRectAndRadius(
           Rect.fromLTWH(
@@ -646,6 +729,14 @@ class _BoardPainter extends CustomPainter {
           const Radius.circular(3),
         );
         canvas.drawRRect(rect, paint);
+        if (isGhost) {
+          paint
+            ..color = const Color(0xFF8DB9B2).withOpacity(0.42)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5;
+          canvas.drawRRect(rect, paint);
+          paint.style = PaintingStyle.fill;
+        }
         if (value != 0) {
           paint.color = Colors.white.withOpacity(0.12);
           canvas.drawRRect(rect, paint..style = PaintingStyle.stroke..strokeWidth = 1);
@@ -664,5 +755,5 @@ class _BoardPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _BoardPainter oldDelegate) => oldDelegate.cells != cells;
+  bool shouldRepaint(covariant _BoardPainter oldDelegate) => oldDelegate.cells != cells || oldDelegate.ghostCells != ghostCells;
 }
