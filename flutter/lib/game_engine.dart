@@ -52,6 +52,10 @@ typedef _SnapshotDart = int Function(
   Pointer<Void>,
   Pointer<_NativeSnapshot>,
 );
+typedef _SaveNative = IntPtr Function(Pointer<Void>, Pointer<Uint8>, IntPtr);
+typedef _SaveDart = int Function(Pointer<Void>, Pointer<Uint8>, int);
+typedef _RestoreNative = Pointer<Void> Function(Pointer<Uint8>, IntPtr);
+typedef _RestoreDart = Pointer<Void> Function(Pointer<Uint8>, int);
 
 class GameSnapshot {
   const GameSnapshot({
@@ -80,7 +84,7 @@ class GameSnapshot {
 }
 
 class TetrisEngine {
-  TetrisEngine({required int level, required int handicap, required int seed}) {
+  TetrisEngine({required int level, required int handicap, required int seed, List<int>? savedState}) {
     if (!Platform.isAndroid) {
       throw UnsupportedError('El motor nativo está preparado para Android.');
     }
@@ -94,7 +98,21 @@ class TetrisEngine {
     _tick = library.lookupFunction<_ActionNative, _ActionDart>('tetris_tick');
     _readSnapshot = library
         .lookupFunction<_SnapshotNative, _SnapshotDart>('tetris_snapshot');
-    _game = _create(level, handicap, seed);
+    _save = library.lookupFunction<_SaveNative, _SaveDart>('tetris_save');
+    _restore = library.lookupFunction<_RestoreNative, _RestoreDart>('tetris_restore');
+    if (savedState != null && savedState.isNotEmpty) {
+      final bytes = calloc<Uint8>(savedState.length);
+      try {
+        for (var i = 0; i < savedState.length; i++) {
+          bytes[i] = savedState[i];
+        }
+        _game = _restore(bytes, savedState.length);
+      } finally {
+        calloc.free(bytes);
+      }
+    } else {
+      _game = _create(level, handicap, seed);
+    }
     if (_game == nullptr) {
       throw StateError('No se pudo crear el motor Rust.');
     }
@@ -107,6 +125,8 @@ class TetrisEngine {
   late final _ActionDart _rotate;
   late final _ActionDart _tick;
   late final _SnapshotDart _readSnapshot;
+  late final _SaveDart _save;
+  late final _RestoreDart _restore;
   late final Pointer<Void> _game;
   late final Pointer<_NativeSnapshot> _snapshotPointer;
   bool _disposed = false;
@@ -115,6 +135,20 @@ class TetrisEngine {
   bool moveRight() => !_disposed && _move(_game, 1) == 1;
   bool rotate() => !_disposed && _rotate(_game) == 1;
   bool tick() => !_disposed && _tick(_game) == 1;
+
+  List<int> saveState() {
+    if (_disposed) throw StateError('El motor ya fue liberado.');
+    final buffer = calloc<Uint8>(320);
+    try {
+      final length = _save(_game, buffer, 320);
+      if (length <= 0 || length > 320) {
+        throw StateError('No se pudo guardar la partida.');
+      }
+      return List<int>.generate(length, (i) => buffer[i]);
+    } finally {
+      calloc.free(buffer);
+    }
+  }
 
   GameSnapshot snapshot() {
     if (_disposed || _readSnapshot(_game, _snapshotPointer) != 1) {
