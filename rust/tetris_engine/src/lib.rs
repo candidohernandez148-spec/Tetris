@@ -154,8 +154,15 @@ impl Game {
                 return true;
             }
 
-            // El original intenta un desplazamiento horizontal de una celda al rotar junto a una pared.
-            for kick in [-1i8, 1i8] {
+            // El original solo prueba un desplazamiento al llegar a los límites laterales.
+            let wall_kick = if candidate.x > 10 {
+                Some(-1)
+            } else if candidate.x < 1 {
+                Some(1)
+            } else {
+                None
+            };
+            if let Some(kick) = wall_kick {
                 let mut kicked = candidate;
                 kicked.x += kick;
                 if self.can_place(kicked) {
@@ -186,6 +193,7 @@ impl Game {
                 self.current = kicked;
                 return true;
             }
+            return false;
         }
         if self.can_place(candidate) {
             self.current = candidate;
