@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 
 class AndroidServices {
@@ -28,6 +30,41 @@ class AndroidServices {
     } on MissingPluginException {
       // No hay salida de audio nativa en pruebas de escritorio.
     }
+  }
+
+  static Future<void> startMusic() async {
+    try {
+      await _channel.invokeMethod<void>('startMusic');
+    } on MissingPluginException {
+      // Música disponible solo en Android.
+    }
+  }
+
+  static Future<void> stopMusic() async {
+    try {
+      await _channel.invokeMethod<void>('stopMusic');
+    } on MissingPluginException {
+      // Música disponible solo en Android.
+    }
+  }
+
+  static Future<void> saveGame(List<int> state) async {
+    await _channel.invokeMethod<void>('saveGame', {'state': base64Encode(state)});
+  }
+
+  static Future<List<int>?> loadGame() async {
+    final encoded = await _channel.invokeMethod<String>('loadGame');
+    if (encoded == null || encoded.isEmpty) return null;
+    try {
+      return base64Decode(encoded);
+    } on FormatException {
+      await clearGame();
+      return null;
+    }
+  }
+
+  static Future<void> clearGame() async {
+    await _channel.invokeMethod<void>('clearGame');
   }
 
   static Future<void> vibrate() async {
