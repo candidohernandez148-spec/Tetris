@@ -3,6 +3,7 @@ package com.candidohernandez.tetris
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.MediaPlayer
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -12,6 +13,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.sin
@@ -22,7 +24,9 @@ class MainActivity : FlutterActivity() {
     private val preferences by lazy { getSharedPreferences("tetris_local", MODE_PRIVATE) }
     private val audioExecutor = Executors.newSingleThreadExecutor()
     private val musicExecutor = Executors.newSingleThreadExecutor()
-    @Volatile private var musicTrack: AudioTrack? = null
+    @Volatile private var musicPlayer: MediaPlayer? = null
+    @Volatile private var jinglePlayer: MediaPlayer? = null
+    @Volatile private var currentMusicAsset: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -33,7 +37,7 @@ class MainActivity : FlutterActivity() {
                     "setSoundEnabled" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: true
                         preferences.edit().putBoolean("sound_enabled", enabled).apply()
-                        if (enabled) startMusic() else stopMusic()
+                        if (!enabled) stopMusic()
                         result.success(null)
                     }
                     "playTone" -> {
@@ -51,8 +55,14 @@ class MainActivity : FlutterActivity() {
                         vibrate()
                         result.success(null)
                     }
-                    "startMusic" -> {
-                        startMusic()
+                    "playMusic" -> {
+                        val track = call.argument<String>("track") ?: "title_screen"
+                        if (preferences.getBoolean("sound_enabled", true)) playMusic(track)
+                        result.success(null)
+                    }
+                    "playJingle" -> {
+                        val track = call.argument<String>("track") ?: "unknown_jingle"
+                        if (preferences.getBoolean("sound_enabled", true)) playJingle(track)
                         result.success(null)
                     }
                     "stopMusic" -> {
@@ -87,70 +97,117 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    private fun startMusic() {
-        if (!preferences.getBoolean("sound_enabled", true)) return
+    private fun resolveAudioFile(track: String): File {
+        require(track.matches(Regex("[a-z0-9_]+"))) { "Nombre de pista no válido" }
+        val folder = File(cacheDir, "tetris_audio").apply { mkdirs() }
+        val target = File(folder, "$track.ogg")
+        if (!target.exists() || target.length() == 0L) {
+            assets.open("audio/$track.ogg").use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        return target
+    }
+
+    private fun playMusic(track: String) {
         musicExecutor.execute {
-            if (musicTrack?.playState == AudioTrack.PLAYSTATE_PLAYING) return@execute
-            musicTrack?.release()
-            val sampleRate = 22050
-            // Korobeiniki es una melodía folclórica tradicional; esta es una síntesis propia en bucle.
-            val melody = intArrayOf(
-                659, 494, 523, 587, 523, 494, 440, 440,
-                523, 659, 587, 523, 494, 523, 587, 659,
-                523, 440, 440, 0, 587, 698, 880, 784,
-                698, 659, 523, 659, 587, 523, 494, 494
-            )
-            val noteMs = 190
-            val samples = ShortArray(melody.sumOf { if (it == 0) sampleRate * noteMs / 1000 else sampleRate * noteMs / 1000 })
-            var cursor = 0
-            melody.forEach { frequency ->
-                val count = sampleRate * noteMs / 1000
-                for (i in 0 until count) {
-                    val envelope = minOf(1.0, i / 180.0, (count - i) / 260.0).coerceAtLeast(0.0)
-                    val wave = if (frequency == 0) 0.0 else sin(2.0 * PI * frequency * i / sampleRate)
-                    samples[cursor++] = (wave * envelope * 5200.0).toInt().toShort()
+            synchronized(this) {
+                if (currentMusicAsset == track && musicPlayer?.isPlaying == true) return@synchronized
+                releasePlayer(musicPlayer)
+                musicPlayer = null
+                currentMusicAsset = null
+                try {
+                    val player = MediaPlayer()
+                    player.setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build(),
+                    )
+                    player.setDataSource(resolveAudioFile(track).absolutePath)
+                    player.isLooping = true
+                    player.setOnPreparedListener { it.start() }
+                    player.setOnErrorListener { failed, _, _ ->
+                        synchronized(this) {
+                            if (musicPlayer === failed) {
+                                releasePlayer(failed)
+                                musicPlayer = null
+                                currentMusicAsset = null
+                            }
+                        }
+                        true
+                    }
+                    musicPlayer = player
+                    currentMusicAsset = track
+                    player.prepareAsync()
+                } catch (_: Exception) {
+                    musicPlayer = null
+                    currentMusicAsset = null
                 }
             }
-            val track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_GAME)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build(),
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(sampleRate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build(),
-                )
-                .setBufferSizeInBytes(samples.size * 2)
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .build()
-            try {
-                track.write(samples, 0, samples.size)
-                track.setLoopPoints(0, samples.size, -1)
-                track.setVolume(0.28f)
-                musicTrack = track
-                track.play()
-            } catch (_: Exception) {
-                track.release()
-                musicTrack = null
+        }
+    }
+
+    private fun playJingle(track: String) {
+        musicExecutor.execute {
+            synchronized(this) {
+                releasePlayer(jinglePlayer)
+                jinglePlayer = null
+                try {
+                    val player = MediaPlayer()
+                    player.setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build(),
+                    )
+                    player.setDataSource(resolveAudioFile(track).absolutePath)
+                    player.isLooping = false
+                    player.setOnCompletionListener { completed ->
+                        synchronized(this) {
+                            if (jinglePlayer === completed) {
+                                releasePlayer(completed)
+                                jinglePlayer = null
+                            }
+                        }
+                    }
+                    player.setOnErrorListener { failed, _, _ ->
+                        synchronized(this) {
+                            if (jinglePlayer === failed) {
+                                releasePlayer(failed)
+                                jinglePlayer = null
+                            }
+                        }
+                        true
+                    }
+                    jinglePlayer = player
+                    player.setOnPreparedListener { it.start() }
+                    player.prepareAsync()
+                } catch (_: Exception) {
+                    jinglePlayer = null
+                }
             }
+        }
+    }
+
+    private fun releasePlayer(player: MediaPlayer?) {
+        try {
+            player?.setOnPreparedListener(null)
+            player?.setOnCompletionListener(null)
+            player?.setOnErrorListener(null)
+            player?.release()
+        } catch (_: Exception) {
         }
     }
 
     private fun stopMusic() {
         musicExecutor.execute {
-            val track = musicTrack
-            musicTrack = null
-            try {
-                track?.pause()
-                track?.flush()
-            } catch (_: Exception) {
-            } finally {
-                track?.release()
+            synchronized(this) {
+                releasePlayer(musicPlayer)
+                releasePlayer(jinglePlayer)
+                musicPlayer = null
+                jinglePlayer = null
+                currentMusicAsset = null
             }
         }
     }
@@ -290,9 +347,14 @@ class MainActivity : FlutterActivity() {
         }
 
     override fun onDestroy() {
-        stopMusic()
-        musicExecutor.shutdown()
+        synchronized(this) {
+            releasePlayer(musicPlayer)
+            releasePlayer(jinglePlayer)
+            musicPlayer = null
+            jinglePlayer = null
+        }
         audioExecutor.shutdownNow()
+        musicExecutor.shutdown()
         super.onDestroy()
     }
 }
