@@ -154,7 +154,7 @@ private fun lock(state: GameState): GameState {
     val combo = if (cleared > 0) state.combo + 1 else -1
     val comboBonus = if (cleared > 0 && combo > 0) combo * 50 else 0
     val newLines = state.lines + cleared
-    val newLevel = if (state.mode == GameMode.CLASSIC) (state.level + newLines / 10).coerceAtMost(20) else (newLines / 10 + 1).coerceAtMost(20)
+    val newLevel = if (state.mode == GameMode.CLASSIC) (state.level + newLines / 10 - state.lines / 10).coerceAtMost(20) else (newLines / 10 + 1).coerceAtMost(20)
     val scored = state.score + (points + b2bBonus + comboBonus) * state.level
     val updated = state.copy(
         board = board, score = scored, lines = newLines, level = newLevel,
@@ -301,7 +301,7 @@ private fun TetrisApp() {
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PreviewCard("RETENER", Modifier.weight(0.9f), game.hold, enabled = holdEnabled)
+                PreviewCard("RETENER", Modifier.weight(0.9f), game.hold, enabled = holdEnabled && mode != GameMode.CLASSIC)
                 Box(Modifier.weight(2.8f).fillMaxHeight(0.0f).height(1.dp))
                 PreviewQueue(game.queue.take(showNext), Modifier.weight(1.1f))
             }
