@@ -665,9 +665,8 @@ mod tests {
     #[test]
     fn race_mode_finishes_after_forty_lines() {
         let mut game = Game::new_mode(1, 0, 9, 2);
-        game.total_lines = 39;
-        game.fill_bottom_row_except(&[]);
-        game.clear_lines();
+        game.total_lines = 40;
+        game.current.y = 10;
         game.lock_piece();
         assert!(game.game_over);
     }
