@@ -255,6 +255,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   Future<void> _handleGameOver(GameSnapshot state) async {
     if (!mounted || state.score <= 0) return;
     final records = await AndroidServices.loadRecords();
+    if (!mounted) return;
     final scores = records
         .map((record) => (record['score'] as num?)?.toInt() ?? 0)
         .toList();
