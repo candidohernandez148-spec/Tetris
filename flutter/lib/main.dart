@@ -491,9 +491,34 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               ]),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('PROGRESO AL NIVEL ${state.level + 1}', style: const TextStyle(fontSize: 10, letterSpacing: 1, color: Colors.white70)),
+                      Text('${20 - (state.lines % 20)} líneas restantes', style: const TextStyle(fontSize: 10, color: Colors.white54)),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: (state.lines % 20) / 20,
+                      minHeight: 5,
+                      backgroundColor: Colors.white12,
+                      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF8DB9B2)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
               child: Row(children: [
-                Expanded(child: _PiecePreview(title: 'RETENER', piece: state.heldPiece, subtitle: state.holdUsed ? 'Usado' : 'Disponible')),
+                Expanded(child: _PiecePreview(title: 'RETENER · HOLD', piece: state.heldPiece, subtitle: state.holdUsed ? 'Ya utilizado' : 'Disponible')),
                 const SizedBox(width: 10),
                 Expanded(child: _QueuePreview(pieces: state.preview)),
               ]),
