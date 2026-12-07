@@ -55,15 +55,49 @@ class MainActivity : FlutterActivity() {
                         vibrate()
                         result.success(null)
                     }
+                    "getAudioStatus" -> {
+                        val files = assets.list("audio")?.toList() ?: emptyList()
+                        result.success(mapOf(
+                            "available" to files,
+                            "hasTitle" to files.contains("title_screen.ogg"),
+                            "count" to files.size,
+                        ))
+                    }
                     "playMusic" -> {
                         val track = call.argument<String>("track") ?: "title_screen"
-                        if (preferences.getBoolean("sound_enabled", true)) playMusic(track)
-                        result.success(null)
+                        if (!preferences.getBoolean("sound_enabled", true)) {
+                            result.success(null)
+                        } else {
+                            val exists = try {
+                                assets.open("audio/$track.ogg").use { true }
+                            } catch (_: Exception) {
+                                false
+                            }
+                            if (!exists) {
+                                result.error("AUDIO_ASSET_MISSING", "No se encontró audio/$track.ogg. Copia Tetris_audio_integracion.zip y vuelve a ejecutar el bootstrap.", null)
+                            } else {
+                                playMusic(track)
+                                result.success(null)
+                            }
+                        }
                     }
                     "playJingle" -> {
                         val track = call.argument<String>("track") ?: "unknown_jingle"
-                        if (preferences.getBoolean("sound_enabled", true)) playJingle(track)
-                        result.success(null)
+                        if (!preferences.getBoolean("sound_enabled", true)) {
+                            result.success(null)
+                        } else {
+                            val exists = try {
+                                assets.open("audio/$track.ogg").use { true }
+                            } catch (_: Exception) {
+                                false
+                            }
+                            if (!exists) {
+                                result.error("AUDIO_ASSET_MISSING", "No se encontró audio/$track.ogg.", null)
+                            } else {
+                                playJingle(track)
+                                result.success(null)
+                            }
+                        }
                     }
                     "stopMusic" -> {
                         stopMusic()
@@ -233,19 +267,19 @@ class MainActivity : FlutterActivity() {
         }
         audioExecutor.execute {
             val sampleRate = 22050
-            val samples = ArrayList<Short>()
+            val totalSamples = pattern.sumOf { sampleRate * it.second / 1000 + sampleRate * 8 / 1000 }
+            val pcm = ShortArray(totalSamples)
+            var offset = 0
             pattern.forEach { (frequency, durationMs) ->
                 val count = sampleRate * durationMs / 1000
                 for (i in 0 until count) {
                     val envelope = minOf(1.0, i / 90.0, (count - i) / 180.0).coerceAtLeast(0.0)
                     val phase = (i * frequency.toLong() * 2L / sampleRate) % 2L
                     val wave = if (phase == 0L) 1.0 else -1.0
-                    samples.add((wave * envelope * 3600.0).toInt().toShort())
+                    pcm[offset++] = (wave * envelope * 3600.0).toInt().toShort()
                 }
-                repeat(sampleRate * 8 / 1000) { samples.add(0) }
+                offset += sampleRate * 8 / 1000
             }
-            if (samples.isEmpty()) return@execute
-            val pcm = ShortArray(samples.size) { samples[it] }
             val track = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
@@ -261,12 +295,16 @@ class MainActivity : FlutterActivity() {
                         .build(),
                 )
                 .setBufferSizeInBytes(pcm.size * 2)
-                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setTransferMode(AudioTrack.MODE_STATIC)
                 .build()
             try {
-                track.play()
-                track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
-                track.stop()
+                val written = track.write(pcm, 0, pcm.size)
+                if (written > 0) {
+                    track.play()
+                    val durationMs = pcm.size * 1000L / sampleRate
+                    Thread.sleep(durationMs + 12L)
+                    if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
+                }
             } catch (_: Exception) {
             } finally {
                 track.release()
