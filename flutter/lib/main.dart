@@ -335,6 +335,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       }
       unawaited(AndroidServices.vibrate());
     }
+    if (previous != null && next.score > previous.score && next.lastClearedLines == 0 && _soundEnabled) {
+      unawaited(AndroidServices.playEffect('piece_lock'));
+    }
     if (previous != null && next.level > previous.level && _soundEnabled) {
       unawaited(AndroidServices.playEffect('level_up'));
     }
