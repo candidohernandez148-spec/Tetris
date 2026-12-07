@@ -15,11 +15,14 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlin.math.pow
 
 class MainActivity : FlutterActivity() {
     private val channelName = "tetris/android"
     private val preferences by lazy { getSharedPreferences("tetris_local", MODE_PRIVATE) }
     private val audioExecutor = Executors.newSingleThreadExecutor()
+    private val musicExecutor = Executors.newSingleThreadExecutor()
+    @Volatile private var musicTrack: AudioTrack? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -30,6 +33,7 @@ class MainActivity : FlutterActivity() {
                     "setSoundEnabled" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: true
                         preferences.edit().putBoolean("sound_enabled", enabled).apply()
+                        if (enabled) startMusic() else stopMusic()
                         result.success(null)
                     }
                     "playTone" -> {
@@ -40,6 +44,28 @@ class MainActivity : FlutterActivity() {
                     }
                     "vibrate" -> {
                         vibrate()
+                        result.success(null)
+                    }
+                    "startMusic" -> {
+                        startMusic()
+                        result.success(null)
+                    }
+                    "stopMusic" -> {
+                        stopMusic()
+                        result.success(null)
+                    }
+                    "saveGame" -> {
+                        val state = call.argument<String>("state")
+                        if (state.isNullOrBlank()) {
+                            result.error("INVALID_STATE", "Estado de partida vacío", null)
+                        } else {
+                            preferences.edit().putString("saved_game", state).apply()
+                            result.success(null)
+                        }
+                    }
+                    "loadGame" -> result.success(preferences.getString("saved_game", null))
+                    "clearGame" -> {
+                        preferences.edit().remove("saved_game").apply()
                         result.success(null)
                     }
                     "saveRecord" -> {
@@ -54,6 +80,74 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun startMusic() {
+        if (!preferences.getBoolean("sound_enabled", true)) return
+        musicExecutor.execute {
+            if (musicTrack?.playState == AudioTrack.PLAYSTATE_PLAYING) return@execute
+            musicTrack?.release()
+            val sampleRate = 22050
+            // Korobeiniki es una melodía folclórica tradicional; esta es una síntesis propia en bucle.
+            val melody = intArrayOf(
+                659, 494, 523, 587, 523, 494, 440, 440,
+                523, 659, 587, 523, 494, 523, 587, 659,
+                523, 440, 440, 0, 587, 698, 880, 784,
+                698, 659, 523, 659, 587, 523, 494, 494
+            )
+            val noteMs = 190
+            val samples = ShortArray(melody.sumOf { if (it == 0) sampleRate * noteMs / 1000 else sampleRate * noteMs / 1000 })
+            var cursor = 0
+            melody.forEach { frequency ->
+                val count = sampleRate * noteMs / 1000
+                for (i in 0 until count) {
+                    val envelope = minOf(1.0, i / 180.0, (count - i) / 260.0).coerceAtLeast(0.0)
+                    val wave = if (frequency == 0) 0.0 else sin(2.0 * PI * frequency * i / sampleRate)
+                    samples[cursor++] = (wave * envelope * 5200.0).toInt().toShort()
+                }
+            }
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                )
+                .setBufferSizeInBytes(samples.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            try {
+                track.write(samples, 0, samples.size)
+                track.setLoopPoints(0, samples.size, -1)
+                track.setVolume(0.28f)
+                musicTrack = track
+                track.play()
+            } catch (_: Exception) {
+                track.release()
+                musicTrack = null
+            }
+        }
+    }
+
+    private fun stopMusic() {
+        musicExecutor.execute {
+            val track = musicTrack
+            musicTrack = null
+            try {
+                track?.pause()
+                track?.flush()
+            } catch (_: Exception) {
+            } finally {
+                track?.release()
+            }
+        }
     }
 
     private fun playTone(frequency: Int, durationMs: Int) {
@@ -129,6 +223,8 @@ class MainActivity : FlutterActivity() {
         }
 
     override fun onDestroy() {
+        stopMusic()
+        musicExecutor.shutdown()
         audioExecutor.shutdownNow()
         super.onDestroy()
     }
