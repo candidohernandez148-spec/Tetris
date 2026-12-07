@@ -305,7 +305,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         savedState: widget.savedState,
       );
       _refresh();
-      if (_soundEnabled) unawaited(AndroidServices.playMusic(_musicForMode(_snapshot?.mode ?? widget.mode)));
+      if (_soundEnabled && _snapshot?.gameOver != true) {
+        unawaited(AndroidServices.playMusic(_musicForMode(_snapshot?.mode ?? widget.mode)));
+      }
       _timer = Timer.periodic(const Duration(milliseconds: 16), _onFrame);
     } catch (error) {
       _error = error.toString();
@@ -519,6 +521,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             onPressed: () {
               setState(() => _soundEnabled = !_soundEnabled);
               unawaited(AndroidServices.setSoundEnabled(_soundEnabled));
+              if (_soundEnabled) {
+                unawaited(AndroidServices.playMusic(_musicForMode(state.mode)));
+              } else {
+                unawaited(AndroidServices.stopMusic());
+              }
             },
             icon: Icon(_soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded),
           ),
