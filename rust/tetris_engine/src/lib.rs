@@ -345,6 +345,94 @@ impl Game {
     }
 }
 
+const SAVE_MAGIC: &[u8; 4] = b"TTRS";
+
+fn encode_game(game: &Game) -> Vec<u8> {
+    let mut out = Vec::with_capacity(320);
+    out.extend_from_slice(SAVE_MAGIC);
+    out.extend_from_slice(&game.board);
+    out.push(game.current.id);
+    for (x, y) in game.current.offsets {
+        out.push(x as u8);
+        out.push(y as u8);
+    }
+    out.push(game.current.max_rotations);
+    out.push(game.current.rotation_step);
+    out.push(game.current.x as u8);
+    out.push(game.current.y as u8);
+    out.push(game.next_piece);
+    out.extend_from_slice(&game.level.to_le_bytes());
+    out.extend_from_slice(&game.next_level_line.to_le_bytes());
+    out.push(game.handicap);
+    out.extend_from_slice(&game.total_lines.to_le_bytes());
+    for value in game.line_counts {
+        out.extend_from_slice(&value.to_le_bytes());
+    }
+    out.extend_from_slice(&game.score.to_le_bytes());
+    out.push(u8::from(game.game_over));
+    out.push(game.last_cleared_lines);
+    out.extend_from_slice(&game.rng.0.to_le_bytes());
+    out
+}
+
+fn decode_game(data: &[u8]) -> Option<Game> {
+    if data.len() < 317 || &data[..4] != SAVE_MAGIC {
+        return None;
+    }
+    let mut i = 4usize;
+    let mut board = [0u8; CELLS];
+    board.copy_from_slice(&data[i..i + CELLS]);
+    i += CELLS;
+    let id = data[i]; i += 1;
+    let mut offsets = [(0i8, 0i8); 4];
+    for pair in &mut offsets {
+        pair.0 = data[i] as i8; pair.1 = data[i + 1] as i8; i += 2;
+    }
+    let max_rotations = data[i]; i += 1;
+    let rotation_step = data[i]; i += 1;
+    let x = data[i] as i8; i += 1;
+    let y = data[i] as i8; i += 1;
+    let next_piece = data[i]; i += 1;
+    let level = u32::from_le_bytes(data[i..i + 4].try_into().ok()?); i += 4;
+    let next_level_line = u32::from_le_bytes(data[i..i + 4].try_into().ok()?); i += 4;
+    let handicap = data[i]; i += 1;
+    let total_lines = u32::from_le_bytes(data[i..i + 4].try_into().ok()?); i += 4;
+    let mut line_counts = [0u32; 4];
+    for value in &mut line_counts {
+        *value = u32::from_le_bytes(data[i..i + 4].try_into().ok()?); i += 4;
+    }
+    let score = u64::from_le_bytes(data[i..i + 8].try_into().ok()?); i += 8;
+    let game_over = data[i] != 0; i += 1;
+    let last_cleared_lines = data[i]; i += 1;
+    let rng = Random(u64::from_le_bytes(data[i..i + 8].try_into().ok()?));
+    if !(1..=7).contains(&id) || !(1..=7).contains(&next_piece) || max_rotations == 0 {
+        return None;
+    }
+    Some(Game {
+        board,
+        current: Piece { id, offsets, max_rotations, rotation_step, x, y },
+        next_piece, level, next_level_line, handicap, total_lines, line_counts,
+        score, game_over, last_cleared_lines, rng,
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn tetris_save(game: *const Game, output: *mut u8, capacity: usize) -> usize {
+    let Some(game) = game.as_ref() else { return 0; };
+    if output.is_null() { return 0; }
+    let bytes = encode_game(game);
+    if capacity < bytes.len() { return bytes.len(); }
+    ptr::copy_nonoverlapping(bytes.as_ptr(), output, bytes.len());
+    bytes.len()
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn tetris_restore(input: *const u8, length: usize) -> *mut Game {
+    if input.is_null() || length < 317 { return ptr::null_mut(); }
+    let data = std::slice::from_raw_parts(input, length);
+    decode_game(data).map_or(ptr::null_mut(), |game| Box::into_raw(Box::new(game)))
+}
+
 #[repr(C)]
 pub struct Snapshot {
     pub board: [u8; CELLS],
