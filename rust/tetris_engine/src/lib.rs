@@ -4,7 +4,7 @@
 use std::ptr;
 
 pub const WIDTH: usize = 12;
-pub const HEIGHT: usize = 20;
+pub const HEIGHT: usize = 21;
 const CELLS: usize = WIDTH * HEIGHT;
 
 #[derive(Clone, Copy)]
@@ -94,7 +94,7 @@ impl Game {
             max_rotations,
             rotation_step: 1,
             x: 6, // Pascal CdmX=7, base cero.
-            y: 0, // Pascal CdmY=1, base cero.
+            y: 1, // Coordenada Pascal; la fila cero queda oculta para el spawn.
         };
 
         Self {
@@ -219,8 +219,8 @@ impl Game {
 
         self.clear_lines();
         self.score += ((self.current.y as u64 + self.level as u64 * 2) / 2) as u64;
-        // Pascal comprueba el anclaje de la pieza: CdmY < 2 (base cero: y < 1).
-        if self.current.y < 1 {
+        // Pascal comprueba el anclaje: CdmY < 2; se conserva la coordenada Pascal.
+        if self.current.y < 2 {
             self.game_over = true;
             return;
         }
@@ -233,16 +233,18 @@ impl Game {
             max_rotations,
             rotation_step: 1,
             x: self.rng.spawn_x(),
-            y: 0,
+            y: 1,
         };
     }
 
     fn clear_lines(&mut self) {
         let mut kept = [[0u8; WIDTH]; HEIGHT];
+        let hidden_row: [u8; WIDTH] = self.board[..WIDTH].try_into().expect("hidden row width");
         let mut write_row = HEIGHT;
         let mut cleared = 0u32;
 
-        for y in (0..HEIGHT).rev() {
+        // El original conserva una fila superior oculta y solo limpia las filas 1..20.
+        for y in (1..HEIGHT).rev() {
             let row = &self.board[y * WIDTH..(y + 1) * WIDTH];
             if row.iter().all(|cell| *cell != 0) {
                 cleared += 1;
@@ -257,8 +259,15 @@ impl Game {
         }
 
         self.board.fill(0);
-        for (dst_y, row) in kept.iter().skip(write_row).enumerate() {
-            self.board[dst_y * WIDTH..(dst_y + 1) * WIDTH].copy_from_slice(row);
+        self.board[..WIDTH].copy_from_slice(&hidden_row);
+        for y in 1..=cleared as usize {
+            self.board[y * WIDTH..(y + 1) * WIDTH].copy_from_slice(&hidden_row);
+        }
+        for (offset, row) in kept.iter().skip(write_row).enumerate() {
+            let dst_y = cleared as usize + 1 + offset;
+            if dst_y < HEIGHT {
+                self.board[dst_y * WIDTH..(dst_y + 1) * WIDTH].copy_from_slice(row);
+            }
         }
 
         self.total_lines += cleared;
