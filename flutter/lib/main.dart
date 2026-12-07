@@ -112,6 +112,18 @@ class _SetupScreenState extends State<SetupScreen> {
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Text('NUEVA PARTIDA'),
                   ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    ),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const HallOfFameScreen()),
+                    ),
+                    icon: const Icon(Icons.emoji_events_outlined),
+                    label: const Text('HALL OF FAME'),
+                  ),
                 ],
               ),
             ),
@@ -171,6 +183,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   DateTime _lastDrop = DateTime.now();
   bool _paused = false;
   bool _soundEnabled = true;
+  bool _recordCheckStarted = false;
   String? _error;
 
   @override
@@ -226,6 +239,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       unawaited(AndroidServices.playTone(frequency, durationMs: 110));
       unawaited(AndroidServices.vibrate());
     }
+    if (next.gameOver && !_recordCheckStarted) {
+      _recordCheckStarted = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _handleGameOver(next));
+    }
   }
 
   void _act(bool Function() action) {
@@ -233,6 +250,46 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final changed = action();
     if (changed) unawaited(AndroidServices.vibrate());
     _refresh();
+  }
+
+  Future<void> _handleGameOver(GameSnapshot state) async {
+    if (!mounted || state.score <= 0) return;
+    final records = await AndroidServices.loadRecords();
+    final scores = records
+        .map((record) => (record['score'] as num?)?.toInt() ?? 0)
+        .toList();
+    final lowest = scores.isEmpty ? 0 : scores.reduce((a, b) => a < b ? a : b);
+    if (records.length >= 7 && state.score <= lowest) return;
+
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('NUEVO RÉCORD'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 12,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(labelText: 'Tu nombre'),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('GUARDAR'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name != null && name.trim().isNotEmpty) {
+      await AndroidServices.saveRecord(
+        name: name.trim(),
+        score: state.score,
+        level: state.level,
+      );
+    }
   }
 
   @override
@@ -337,6 +394,52 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+class HallOfFameScreen extends StatelessWidget {
+  const HallOfFameScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('HALL OF FAME')),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: AndroidServices.loadRecords(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final records = snapshot.data ?? const <Map<String, dynamic>>[];
+          if (records.isEmpty) {
+            return const Center(
+              child: Text('Todavía no hay récords guardados.'),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(18),
+            itemCount: records.length,
+            separatorBuilder: (_, __) => const Divider(color: Colors.white12),
+            itemBuilder: (context, index) {
+              final record = records[index];
+              return ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0xFF1C2B34),
+                  child: Text('${index + 1}'),
+                ),
+                title: Text(record['name']?.toString() ?? 'PLAYER'),
+                subtitle: Text('Nivel ${record['level'] ?? 1}'),
+                trailing: Text(
+                  (record['score'] ?? 0).toString(),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
