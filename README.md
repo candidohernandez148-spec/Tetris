@@ -37,6 +37,8 @@ Consulta [MIGRACION_FLUTTER_RUST_KOTLIN.md](MIGRACION_FLUTTER_RUST_KOTLIN.md) pa
 - Preparar host Android y conexión Rust: `bash flutter/tooling/bootstrap_android.sh`
 - APK: `cd flutter && flutter build apk --debug`
 
-Para añadir la banda sonora: extrae `Tetris_audio_integracion.zip` en la raíz del repositorio (debe crear `flutter/platform/android/src/main/assets/audio/`), vuelve a ejecutar `bash flutter/tooling/bootstrap_android.sh` y después compila el APK.
+Para añadir la banda sonora: coloca `Tetris_audio_integracion.zip` en la raíz del repositorio y ejecuta `bash flutter/tooling/bootstrap_android.sh`. El script extrae y copia automáticamente las 18 pistas a los assets Android; si faltan, lo advierte. El menú principal también muestra cuántas pistas encontró el APK. Después compila con `cd flutter && flutter build apk --debug`.
+
+La música se pausa y reanuda conservando la posición. El botón de inicio y el botón Atrás regresan al menú principal sin cerrar la aplicación.
 
 Requisitos: Flutter estable, Rust estable, cargo-ndk, Android SDK y JDK 17. El mínimo Android se fija en API 27.
