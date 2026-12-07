@@ -41,9 +41,25 @@ En el área PRG se localizaron instrucciones 6502 que escriben directamente en r
 
 La ROM programa los canales de audio de la NES (dos canales de pulso, triángulo, ruido y DMC). No contiene archivos WAV/MP3 independientes. Para reconstruir fielmente todo el audio hay que seguir las rutinas 6502, identificar las tablas de notas, patrones, duraciones y secuencias de efectos, y reproducir esos eventos mediante un sintetizador APU compatible.
 
+## Segunda referencia técnica: desensamblado de Tetris NES
+
+Se localizó el proyecto público [Fordi/tetris-nes](https://github.com/Fordi/tetris-nes), un desensamblado del Tetris NES de Nintendo. Su README declara que reconstruye la ROM estadounidense con MD5 `ec58574d96bee8c8927884ae6e7a2508`. El proyecto separa datos musicales en ensamblador e incluye secuencias para:
+
+- Música 1, 2 y 3.
+- Versiones rápidas gestionadas por la lógica musical.
+- Música de pantalla de título.
+- Éxito de B-Type.
+- Felicitaciones y finales.
+
+Los archivos de secuencias identificados en esa referencia son `audio/music/music1.asm`, `music2.asm`, `music3.asm`, `music_titlescreen.asm`, `music_bTypeGoalAchieved.asm`, `music_congratulations.asm` y `music_endings.asm`. El propio desensamblado describe comandos de instrumento, duración y tono; no son archivos de audio grabados.
+
+**Comprobación de identidad:** la ROM proporcionada en este proyecto tiene MD5 `abc988c79708178d7f646111db85d744` y SHA-1 `3c843c49c8d714344f32d6e687a20473192a0277`. No coincide con el MD5 que declara el desensamblado. Por tanto, esa referencia sirve para orientar la investigación del driver y de las secuencias, pero no demuestra que todos sus bytes, arreglos o efectos coincidan con la ROM española subida. Antes de reutilizar tablas hay que comparar y validar la versión exacta.
+
 ## Estado de extracción
 
-Este análisis confirma que hay rutinas de audio y sus registros de destino. **Todavía no identifica ni extrae el catálogo completo de melodías y efectos**. No se deben etiquetar los sonidos sintetizados actuales como una extracción fiel de la ROM hasta completar el análisis de las tablas y rutinas.
+La búsqueda ya ha localizado una referencia de desensamblado con secuencias musicales separadas, pero **todavía no se ha generado un paquete de audio verificado a partir de la ROM exacta aportada**. Tampoco está completo el catálogo de efectos de juego. No se deben etiquetar los tonos sintetizados actuales como sonidos originales.
+
+El siguiente trabajo técnico es identificar el driver y las tablas correspondientes a la ROM con los hashes indicados, reconstruir sus secuencias por canal y validar el resultado contra la salida APU de esa misma ROM. Solo después se deben integrar los recursos o secuencias verificados en el reproductor nativo de la app.
 
 ## Integración en la aplicación
 
