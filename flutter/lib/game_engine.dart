@@ -70,6 +70,11 @@ class GameSnapshot {
   const GameSnapshot({
     required this.board,
     required this.activeCells,
+    required this.ghostCells,
+    required this.preview,
+    required this.heldPiece,
+    required this.holdUsed,
+    required this.mode,
     required this.currentPiece,
     required this.nextPiece,
     required this.level,
