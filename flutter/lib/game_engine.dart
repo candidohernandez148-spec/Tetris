@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 
 final class _NativeSnapshot extends Struct {
-  @Array(240)
+  @Array(252)
   external Array<Uint8> board;
 
   @Array(8)
@@ -117,7 +117,7 @@ class TetrisEngine {
     }
     final native = _snapshotPointer.ref;
     return GameSnapshot(
-      board: List<int>.generate(240, (i) => native.board[i]),
+      board: List<int>.generate(252, (i) => native.board[i]),
       activeCells: List<int>.generate(8, (i) => native.activeCells[i]),
       currentPiece: native.currentPiece,
       nextPiece: native.nextPiece,
