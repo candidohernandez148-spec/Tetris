@@ -80,3 +80,31 @@ La aplicación usa una sola ruta de audio Android:
 - Kotlin genera y reproduce los efectos cortos mediante `AudioTrack`.
 - La música se inicia/detiene junto con el ciclo de vida, pausa y fin de partida.
 - El motor Rust conserva la lógica del juego; no contiene dependencias de audio ni ejecuta la ROM.
+
+
+## Nueva dirección aprobada: banda sonora de Tetris para Game Boy
+
+El usuario eligió como referencia musical el álbum de Tetris (Game Boy, 1989) publicado en KHInsider: https://downloads.khinsider.com/game-soundtracks/album/tetris-gb. Esta elección reemplaza la prioridad anterior de extraer el audio de la ROM NES para la banda sonora de la aplicación. No cambia el motor: el juego seguirá siendo una implementación nativa Flutter + Rust + Kotlin, sin emulador.
+
+La página consultada lista 18 pistas, entre ellas Title Screen, A-Type Music (v1.0 y v1.1), B-Type Music, C-Type Music, Game Over, Ranking, Stage Clear, cinco finales de B-Type y Rocket Launch. También lista material de dos jugadores. La página ofrece formatos MP3 y FLAC; la app debe aceptar recursos de audio que el usuario tenga derecho a utilizar.
+
+### Asignación prevista dentro del juego
+
+| Contexto de la app | Pista objetivo |
+|---|---|
+| Menú / pantalla inicial | Title Screen |
+| Partida Maratón / Clásico | A-Type Music (v1.0), con opción v1.1 |
+| Partida alternativa / modo Carrera | B-Type Music |
+| Modo Supervivencia / Turbo | C-Type Music |
+| Fin de partida | Game Over |
+| Tabla de récords | Ranking |
+| Completar objetivo B-Type | Stage Clear |
+| Victoria / secuencia final | Rocket Launch o finales B-Type, según el modo |
+
+Los efectos breves (movimiento, rotación, caída, fijación y limpieza de líneas) deben mantenerse separados de la música. No se deben sustituir por fragmentos de canciones ni por tonos falsamente etiquetados como originales.
+
+### Estado real y requisito de recursos
+
+La página web confirma nombres, duración y disponibilidad de pistas, pero no se han incorporado archivos de audio al repositorio ni se han validado licencias de redistribución. No se descargaron ni copiaron grabaciones protegidas desde la página. Para implementar y probar la reproducción con las grabaciones seleccionadas, el usuario debe adjuntar los archivos de audio que haya obtenido legítimamente (preferiblemente FLAC o WAV; MP3 también puede utilizarse). Una vez recibidos, se podrán normalizar nombres, convertir a recursos Android compatibles si hace falta, mapearlos a los contextos anteriores e integrar el control de pausa/reanudación y volumen.
+
+Hasta que se aporten esos archivos, la integración de las grabaciones de Game Boy queda pendiente; el audio sintetizado existente sigue siendo provisional y no debe presentarse como la banda sonora original.
