@@ -1,6 +1,8 @@
 package com.candidohernandez.tetris
 
 import android.os.Bundle
+import android.media.AudioManager
+import android.media.ToneGenerator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -158,7 +160,7 @@ private fun lock(state: GameState): GameState {
         GameMode.RACE -> (newLines / 10 + 1).coerceAtMost(15)
         GameMode.TURBO -> (10 + newLines / 10).coerceAtMost(30)
     }
-    val scored = state.score + (points + b2bBonus + comboBonus) * state.level
+    val scored = state.score + 10 + (points + b2bBonus + comboBonus) * state.level
     val updated = state.copy(
         board = board, score = scored, lines = newLines, level = newLevel,
         combo = combo, bestCombo = maxOf(state.bestCombo, combo), backToBack = if (difficult) true else if (cleared > 0) false else state.backToBack,
@@ -237,6 +239,19 @@ private fun TetrisApp() {
     var holdEnabled by remember { mutableStateOf(prefs.getBoolean("hold", true)) }
     var showNext by remember { mutableIntStateOf(prefs.getInt("next_count", 3).coerceIn(1, 5)) }
     var startLevel by remember { mutableIntStateOf(1) }
+    var soundEnabled by remember { mutableStateOf(prefs.getBoolean("sound", true)) }
+    var soundVolume by remember { mutableIntStateOf(prefs.getInt("sound_volume", 65).coerceIn(0, 100)) }
+    val tone = remember(soundVolume) { ToneGenerator(AudioManager.STREAM_MUSIC, soundVolume) }
+    var lastSoundPieces by remember { mutableIntStateOf(0) }
+    var lastSoundLines by remember { mutableIntStateOf(0) }
+    DisposableEffect(tone) { onDispose { tone.release() } }
+    LaunchedEffect(game.pieces, game.lines, soundEnabled, tone) {
+        if (game.pieces > lastSoundPieces && soundEnabled && soundVolume > 0) {
+            tone.startTone(if (game.lines > lastSoundLines) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_BEEP, 75)
+        }
+        lastSoundPieces = game.pieces
+        lastSoundLines = game.lines
+    }
     var paused by remember { mutableStateOf(false) }
     val bestKey = "best_${mode.name.lowercase()}"
     var best by remember(mode) { mutableIntStateOf(prefs.getInt(bestKey, 0)) }
@@ -361,6 +376,14 @@ private fun TetrisApp() {
                     SettingSwitch("Retener pieza", holdEnabled) {
                         holdEnabled = it; prefs.edit().putBoolean("hold", it).apply()
                     }
+                    SettingSwitch("Efectos de sonido", soundEnabled) {
+                        soundEnabled = it; prefs.edit().putBoolean("sound", it).apply()
+                    }
+                    Text("Volumen: $soundVolume%", color = MaterialTheme.colorScheme.onSurface)
+                    Slider(value = soundVolume.toFloat(), onValueChange = {
+                        soundVolume = it.toInt().coerceIn(0, 100)
+                        prefs.edit().putInt("sound_volume", soundVolume).apply()
+                    }, valueRange = 0f..100f)
                     Text("Piezas siguientes: $showNext", color = MaterialTheme.colorScheme.onSurface)
                     Slider(value = showNext.toFloat(), onValueChange = {
                         showNext = it.toInt().coerceIn(1, 5)
