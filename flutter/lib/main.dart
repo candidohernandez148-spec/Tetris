@@ -243,6 +243,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   bool _paused = false;
   bool _soundEnabled = true;
   bool _recordCheckStarted = false;
+  bool _allowPop = false;
   bool _exiting = false;
   String? _error;
 
@@ -339,6 +340,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _returnToMenu() async {
+    await AndroidServices.stopMusic();
+    if (!mounted) return;
+    setState(() => _allowPop = true);
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) Navigator.of(context).pop();
+  }
+
   Future<void> _exitGame() async {
     if (_exiting) return;
     _exiting = true;
@@ -417,7 +426,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (state == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     return PopScope(
-      canPop: false,
+      canPop: _allowPop,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && !_exiting) unawaited(_exitGame());
       },
@@ -497,7 +506,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: _returnToMenu,
                   child: const Text('VOLVER AL MENÚ'),
                 ),
               ),
