@@ -9,6 +9,11 @@
 - CHR ROM: 16 KiB
 - Mapper declarado: 1
 - Trainer: no
+- CRC32 ROM completa: `09567768`
+- CRC32 PRG: `C1605B69`
+- CRC32 CHR: `E7E0FD7F`
+- SHA-1 PRG: `d6c9dbc5a2137508fcfcfc12e30e96d37cf8960b`
+- SHA-1 CHR: `b9bdac9da2043cd2a9ffe1b4164fd70572126989`
 
 ## Evidencia de rutinas de audio
 
@@ -55,7 +60,11 @@ Los archivos de secuencias identificados en esa referencia son `audio/music/musi
 
 El archivo `main.asm` de esa referencia también identifica efectos separados para: selección de opción, cambio de pantalla de menú, desplazamiento de pieza, Tetris conseguido, rotación, subida de nivel, fijación de pieza, chirp/chirp, limpieza de línea, línea completada, efecto de caída y golpe (`donk`), cortina de fin de partida y cohete de final. La implementación del driver usa varios canales APU (pulso 1, pulso 2, triángulo y ruido); no basta con asignar un tono simple a cada evento.
 
-**Comprobación de identidad:** la ROM proporcionada en este proyecto tiene MD5 `abc988c79708178d7f646111db85d744` y SHA-1 `3c843c49c8d714344f32d6e687a20473192a0277`. No coincide con el MD5 que declara el desensamblado. Por tanto, esa referencia sirve para orientar la investigación del driver y de las secuencias, pero no demuestra que todos sus bytes, arreglos o efectos coincidan con la ROM española subida. Antes de reutilizar tablas hay que comparar y validar la versión exacta.
+**Comprobación de identidad:** la ROM aportada tiene MD5 `abc988c79708178d7f646111db85d744`, SHA-1 `3c843c49c8d714344f32d6e687a20473192a0277` y CRC32 `09567768`. Su PRG tiene CRC32 `C1605B69`, mientras que la ficha pública de la versión oficial USA/España lista PRG CRC32 `943DFBBE` y ROM combinada CRC32 `1394F57E`. Tampoco coincide con el MD5 `ec58574d96bee8c8927884ae6e7a2508` declarado por el desensamblado. Por tanto, no es seguro reutilizar sus tablas de notas como si fueran las de este archivo. La referencia solo orienta el análisis del driver; la extracción debe partir de los bytes de esta ROM concreta.
+
+## Validación adicional sobre el archivo aportado
+
+Se comprobaron directamente bytes de la PRG en los offsets correspondientes al banco fijo: en CPU `$E000` comienza una tabla de saltos a rutinas de audio y en `$E218`, `$E24C`, `$E278`, `$E36A`, `$E459`, `$E751`, `$E9F3` y `$EA2E` aparecen instrucciones que escriben en los registros APU. Esto confirma que la ROM contiene un driver de audio ejecutable, pero no identifica todavía las secuencias completas de música ni permite afirmar que las tablas del desensamblado externo sean idénticas.
 
 ## Estado de extracción
 
