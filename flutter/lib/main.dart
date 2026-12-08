@@ -496,28 +496,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final lowest = scores.isEmpty ? 0 : scores.reduce((a, b) => a < b ? a : b);
     if (records.length >= 7 && state.score <= lowest) return;
 
-    final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('NUEVO RÉCORD'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 12,
-          textCapitalization: TextCapitalization.characters,
-          decoration: const InputDecoration(labelText: 'Tu nombre'),
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
-            child: const Text('GUARDAR'),
-          ),
-        ],
-      ),
+      useSafeArea: true,
+      builder: (_) => const _NewRecordDialog(),
     );
-    controller.dispose();
     if (name != null && name.trim().isNotEmpty) {
       await AndroidServices.saveRecord(
         name: name.trim(),
@@ -559,6 +543,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         if (!didPop && !_exiting) unawaited(_returnToMenu());
       },
       child: Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('TETRIS'),
         actions: [
@@ -690,6 +675,55 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 }
 
+
+
+class _NewRecordDialog extends StatefulWidget {
+  const _NewRecordDialog();
+
+  @override
+  State<_NewRecordDialog> createState() => _NewRecordDialogState();
+}
+
+class _NewRecordDialogState extends State<_NewRecordDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        title: const Text('NUEVO RÉCORD'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: TextField(
+            controller: _controller,
+            autofocus: true,
+            maxLength: 12,
+            textCapitalization: TextCapitalization.characters,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => Navigator.of(context).pop(_controller.text),
+            decoration: const InputDecoration(labelText: 'Tu nombre'),
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(_controller.text),
+            child: const Text('GUARDAR'),
+          ),
+        ],
+      );
+}
 
 class _PiecePreview extends StatelessWidget {
   const _PiecePreview({required this.title, required this.piece, required this.subtitle});
