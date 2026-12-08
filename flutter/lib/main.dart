@@ -425,7 +425,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       }
       unawaited(AndroidServices.clearGame());
     }
-    if (next.gameOver && !_recordCheckStarted) {
+    // En Carrera, el motor usa gameOver para detenerse al llegar a 40 líneas.
+    // No debe abrir el diálogo de derrota/récord al completar el objetivo.
+    if (shouldPromptGameOver(gameOver: next.gameOver, raceVictory: raceWon) &&
+        !_recordCheckStarted) {
       _recordCheckStarted = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(_handleGameOver(next));
