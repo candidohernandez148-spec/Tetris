@@ -1,0 +1,22 @@
+name: Rust engine
+
+on:
+  push:
+    branches: [main, flutter-rust-kotlin]
+    paths:
+      - "rust/tetris_engine/**"
+      - ".github/workflows/rust-engine.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "rust/tetris_engine/**"
+      - ".github/workflows/rust-engine.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run engine tests
+        run: cargo test --manifest-path rust/tetris_engine/Cargo.toml
