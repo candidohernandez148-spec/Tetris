@@ -21,6 +21,26 @@ import kotlin.math.sin
 import kotlin.math.pow
 
 class MainActivity : FlutterActivity() {
+    private val requiredAudioTracks = listOf(
+        "title_screen.ogg",
+        "a_type_music_v1_0.ogg",
+        "a_type_music_v1_1.ogg",
+        "b_type_music.ogg",
+        "c_type_music.ogg",
+        "ranking.ogg",
+        "stage_clear.ogg",
+        "game_over.ogg",
+        "unknown_jingle.ogg",
+        "rocket_launch.ogg",
+        "danger_2_player.ogg",
+        "game_over_2_player.ogg",
+        "round_over_2_player.ogg",
+        "level_9_ending_1.ogg",
+        "level_9_ending_2.ogg",
+        "level_9_ending_3.ogg",
+        "level_9_ending_4.ogg",
+        "level_9_ending_5.ogg",
+    )
     private val channelName = "tetris/android"
     private val preferences by lazy { getSharedPreferences("tetris_local", MODE_PRIVATE) }
     private val audioExecutor = Executors.newSingleThreadExecutor()
@@ -58,11 +78,18 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "getAudioStatus" -> {
-                        val files = assets.list("audio")?.toList() ?: emptyList()
+                        val available = assets.list("audio")
+                            ?.filter { it.endsWith(".ogg", ignoreCase = true) }
+                            ?.sorted()
+                            ?: emptyList()
+                        val availableSet = available.toSet()
+                        val missing = requiredAudioTracks.filterNot { it in availableSet }.sorted()
                         result.success(mapOf(
-                            "available" to files,
-                            "hasTitle" to files.contains("title_screen.ogg"),
-                            "count" to files.size,
+                            "available" to available,
+                            "missing" to missing,
+                            "hasTitle" to ("title_screen.ogg" in availableSet),
+                            "complete" to missing.isEmpty(),
+                            "count" to available.size,
                         ))
                     }
                     "playMusic" -> {
