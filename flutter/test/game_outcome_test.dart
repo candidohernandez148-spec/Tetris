@@ -22,8 +22,6 @@ void main() {
       }
     });
   });
-}
-
 
   group('shouldPromptGameOver', () {
     test('does not prompt after a race victory', () {
@@ -38,3 +36,4 @@ void main() {
       expect(shouldPromptGameOver(gameOver: false, raceVictory: false), isFalse);
     });
   });
+}
