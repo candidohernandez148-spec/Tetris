@@ -5,7 +5,7 @@ Esta rama contiene la migración progresiva a **Flutter + Rust + Kotlin**, toman
 - **Flutter:** interfaz, tablero, menús y controles táctiles.
 - **Rust:** motor de juego y reglas de Tetris, expuesto mediante Dart FFI.
 - **Kotlin:** puente Android para audio, vibración, ciclo de vida y récords locales.
-- **Audio:** el host Android reproduce música y jingles OGG locales mediante `MediaPlayer`; los efectos de controles/pausa siguen sintetizados con `AudioTrack`. El paquete de 18 pistas convertido desde los FLAC aportados se entrega por separado como `Tetris_audio_integracion.zip` y debe copiarse a la raíz del repositorio antes de ejecutar el bootstrap Android.
+- **Audio:** el host Android reproduce música y jingles OGG locales mediante `MediaPlayer`; los efectos de controles/pausa siguen sintetizados con `AudioTrack`. El paquete real de 18 pistas convertido desde los FLAC aportados se entrega por separado como `Tetris_audio_integracion.zip`; el archivo debe estar en la raíz del repositorio (junto a `README.md`) o indicarse mediante `TETRIS_AUDIO_ARCHIVE`.
 
 ## Estado de la migración
 
@@ -37,8 +37,16 @@ Consulta [MIGRACION_FLUTTER_RUST_KOTLIN.md](MIGRACION_FLUTTER_RUST_KOTLIN.md) pa
 - Preparar host Android y conexión Rust: `bash flutter/tooling/bootstrap_android.sh`
 - APK: `cd flutter && flutter build apk --debug`
 
-Para añadir la banda sonora: coloca `Tetris_audio_integracion.zip` en la raíz del repositorio y ejecuta `bash flutter/tooling/bootstrap_android.sh`. El script extrae y copia automáticamente las 18 pistas a los assets Android; si faltan, lo advierte. El menú principal también muestra cuántas pistas encontró el APK. Después compila con `cd flutter && flutter build apk --debug`.
+Para integrar la banda sonora completa:
 
-La música se pausa y reanuda conservando la posición. El botón de inicio y el botón Atrás regresan al menú principal sin cerrar la aplicación.
+1. Copia el ZIP original `Tetris_audio_integracion.zip` (el que contiene 18 archivos OGG) en la raíz del repositorio, no dentro de `flutter/`.
+2. Ejecuta `bash flutter/tooling/bootstrap_android.sh`.
+3. El script valida que el ZIP sea legible y que estén las 18 pistas esperadas antes de copiarlas a los assets Android. También acepta una ruta personalizada mediante `TETRIS_AUDIO_ARCHIVE=/ruta/al/Tetris_audio_integracion.zip`.
+4. Para exigir que no falte ninguna pista en una compilación, ejecuta `TETRIS_REQUIRE_AUDIO=1 bash flutter/tooling/bootstrap_android.sh`.
+5. Compila con `cd flutter && flutter pub get && flutter test && flutter build apk --debug`.
+
+Si el ZIP no está disponible, el bootstrap deja una advertencia y permite compilar el juego sin banda sonora; la pantalla inicial muestra exactamente qué pistas faltan. No uses un archivo de texto con extensión `.zip`: debe ser el paquete binario auténtico.
+
+La música conserva la posición al pausar y reanudar, incluso si Android cambia el ciclo de vida mientras el reproductor todavía prepara el archivo. El botón de inicio y el botón Atrás regresan al menú principal sin cerrar la aplicación. En Carrera, llegar a 40 líneas se presenta como victoria y no reproduce el jingle de derrota.
 
 Requisitos: Flutter estable, Rust estable, cargo-ndk, Android SDK y JDK 17. El mínimo Android se fija en API 27.
