@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'game_engine.dart';
 import 'android_services.dart';
 import 'game_outcome.dart';
+import 'game_audio.dart';
 
 void main() {
   runApp(const TetrisApp());
@@ -367,11 +368,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
   }
 
-  String _musicForMode(int mode) => switch (mode) {
-        2 => 'b_type_music',
-        3 || 4 => 'c_type_music',
-        _ => 'a_type_music_v1_0',
-      };
+  String _musicForMode(int mode) => musicTrackForMode(mode);
 
   void _onFrame(Timer timer) {
     if (_paused || _snapshot == null || _snapshot!.gameOver) return;
@@ -390,17 +387,19 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final previous = _snapshot;
     final next = engine.snapshot();
     setState(() => _snapshot = next);
-    if (previous != null && previous.lastClearedLines == 0 && next.lastClearedLines > 0) {
-      if (_soundEnabled) {
-        unawaited(AndroidServices.playEffect('line_clear_${next.lastClearedLines}'));
+    if (previous != null) {
+      final audioEvents = gameplayAudioEvents(
+        previousScore: previous.score,
+        previousLines: previous.lines,
+        previousLevel: previous.level,
+        score: next.score,
+        lines: next.lines,
+        level: next.level,
+      );
+      for (final event in audioEvents) {
+        if (_soundEnabled) unawaited(AndroidServices.playEffect(event));
+        if (event.startsWith('line_clear_')) unawaited(AndroidServices.vibrate());
       }
-      unawaited(AndroidServices.vibrate());
-    }
-    if (previous != null && next.score > previous.score && next.lastClearedLines == 0 && _soundEnabled) {
-      unawaited(AndroidServices.playEffect('piece_lock'));
-    }
-    if (previous != null && next.level > previous.level && _soundEnabled) {
-      unawaited(AndroidServices.playEffect('level_up'));
     }
     final raceWon = isRaceVictory(mode: next.mode, lines: next.lines);
     final reachedRaceGoal = raceWon &&
