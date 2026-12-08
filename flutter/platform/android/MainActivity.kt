@@ -49,6 +49,8 @@ class MainActivity : FlutterActivity() {
     @Volatile private var musicPlayer: MediaPlayer? = null
     @Volatile private var jinglePlayer: MediaPlayer? = null
     @Volatile private var currentMusicAsset: String? = null
+    @Volatile private var musicPrepared = false
+    @Volatile private var musicPaused = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -183,10 +185,18 @@ class MainActivity : FlutterActivity() {
     private fun playMusic(track: String) {
         musicExecutor.execute {
             synchronized(this) {
-                if (currentMusicAsset == track && musicPlayer != null) return@synchronized
+                if (currentMusicAsset == track && musicPlayer != null) {
+                    musicPaused = false
+                    if (musicPrepared && musicPlayer?.isPlaying == false) {
+                        try { musicPlayer?.start() } catch (_: Exception) { }
+                    }
+                    return@synchronized
+                }
                 releasePlayer(musicPlayer)
                 musicPlayer = null
                 currentMusicAsset = null
+                musicPrepared = false
+                musicPaused = false
                 try {
                     val player = MediaPlayer()
                     player.setAudioAttributes(
@@ -197,13 +207,23 @@ class MainActivity : FlutterActivity() {
                     )
                     player.setDataSource(resolveAudioFile(track).absolutePath)
                     player.isLooping = true
-                    player.setOnPreparedListener { it.start() }
+                    player.setOnPreparedListener { prepared ->
+                        synchronized(this) {
+                            if (musicPlayer === prepared) {
+                                musicPrepared = true
+                                if (!musicPaused) {
+                                    try { prepared.start() } catch (_: Exception) { }
+                                }
+                            }
+                        }
+                    }
                     player.setOnErrorListener { failed, _, _ ->
                         synchronized(this) {
                             if (musicPlayer === failed) {
                                 releasePlayer(failed)
                                 musicPlayer = null
                                 currentMusicAsset = null
+                                musicPrepared = false
                             }
                         }
                         true
@@ -274,8 +294,9 @@ class MainActivity : FlutterActivity() {
     private fun pauseMusic() {
         musicExecutor.execute {
             synchronized(this) {
+                musicPaused = true
                 try {
-                    if (musicPlayer?.isPlaying == true) musicPlayer?.pause()
+                    if (musicPrepared && musicPlayer?.isPlaying == true) musicPlayer?.pause()
                 } catch (_: Exception) {
                 }
             }
@@ -285,9 +306,10 @@ class MainActivity : FlutterActivity() {
     private fun resumeMusic() {
         musicExecutor.execute {
             synchronized(this) {
+                musicPaused = false
                 try {
                     val player = musicPlayer
-                    if (player != null && !player.isPlaying) {
+                    if (player != null && musicPrepared && !player.isPlaying) {
                         player.start()
                     } else if (player == null && currentMusicAsset != null) {
                         playMusic(currentMusicAsset!!)
@@ -306,6 +328,8 @@ class MainActivity : FlutterActivity() {
                 musicPlayer = null
                 jinglePlayer = null
                 currentMusicAsset = null
+                musicPrepared = false
+                musicPaused = false
             }
         }
     }
