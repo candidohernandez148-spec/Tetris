@@ -23,3 +23,18 @@ void main() {
     });
   });
 }
+
+
+  group('shouldPromptGameOver', () {
+    test('does not prompt after a race victory', () {
+      expect(shouldPromptGameOver(gameOver: true, raceVictory: true), isFalse);
+    });
+
+    test('prompts for a normal game over', () {
+      expect(shouldPromptGameOver(gameOver: true, raceVictory: false), isTrue);
+    });
+
+    test('does not prompt while the game is active', () {
+      expect(shouldPromptGameOver(gameOver: false, raceVictory: false), isFalse);
+    });
+  });
