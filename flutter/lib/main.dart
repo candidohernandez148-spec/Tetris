@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'game_engine.dart';
 import 'android_services.dart';
+import 'game_outcome.dart';
 
 void main() {
   runApp(const TetrisApp());
@@ -57,9 +58,13 @@ class _SetupScreenState extends State<SetupScreen> {
     final status = await AndroidServices.getAudioStatus();
     if (!mounted) return;
     final count = (status['count'] as num?)?.toInt() ?? 0;
-    if (status['hasTitle'] != true || count < 18) {
+    final missing = (status['missing'] as List<dynamic>? ?? const [])
+        .map((track) => track.toString())
+        .toList();
+    if (status['complete'] != true) {
+      final detail = missing.isEmpty ? 'no se pudo verificar el paquete' : 'faltan: ${missing.join(', ')}';
       setState(() => _audioWarning =
-          'Faltan pistas de audio ($count de 18). Coloca Tetris_audio_integracion.zip en la carpeta principal del proyecto y ejecuta flutter/tooling/bootstrap_android.sh antes de compilar.');
+          'Audio incompleto ($count de 18 pistas; $detail). Coloca Tetris_audio_integracion.zip en la raíz del repositorio y ejecuta bash flutter/tooling/bootstrap_android.sh.');
     }
   }
 
@@ -173,7 +178,6 @@ class _SetupScreenState extends State<SetupScreen> {
                       onChanged: (value) {
                         if (value != null) {
                           setState(() => _mode = value);
-                          unawaited(AndroidServices.playJingle('unknown_jingle'));
                         }
                       },
                     ),
@@ -354,7 +358,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       _lifecyclePaused = false;
       final remainPaused = _manualPaused;
       if (mounted) setState(() => _paused = remainPaused);
-      if (!remainPaused && _soundEnabled) unawaited(AndroidServices.resumeMusic());
+      if (!remainPaused &&
+          _soundEnabled &&
+          !_victoryPlayed &&
+          _snapshot?.gameOver != true) {
+        unawaited(AndroidServices.resumeMusic());
+      }
     }
   }
 
@@ -393,16 +402,27 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (previous != null && next.level > previous.level && _soundEnabled) {
       unawaited(AndroidServices.playEffect('level_up'));
     }
-    if (previous != null && next.mode == 2 && previous.lines < 40 && next.lines >= 40 && !_victoryPlayed) {
+    final raceWon = isRaceVictory(mode: next.mode, lines: next.lines);
+    final reachedRaceGoal = raceWon &&
+        previous != null &&
+        !isRaceVictory(mode: previous.mode, lines: previous.lines);
+    if (raceWon && !_victoryPlayed) {
       _victoryPlayed = true;
       _paused = true;
       if (mounted) setState(() => _paused = true);
-      unawaited(AndroidServices.stopMusic());
-      if (_soundEnabled) unawaited(AndroidServices.playJingle('stage_clear'));
+      if (reachedRaceGoal) {
+        unawaited(AndroidServices.stopMusic());
+        if (_soundEnabled) unawaited(AndroidServices.playJingle('stage_clear'));
+      }
     }
-    if (previous != null && !previous.gameOver && next.gameOver) {
-      unawaited(AndroidServices.stopMusic());
-      if (_soundEnabled) unawaited(AndroidServices.playJingle('game_over'));
+    final gameEnded = next.gameOver &&
+        (previous == null || !previous.gameOver);
+    if (gameEnded) {
+      // El motor marca game_over al alcanzar 40 líneas; en Carrera eso es victoria.
+      if (!raceWon) {
+        unawaited(AndroidServices.stopMusic());
+        if (_soundEnabled) unawaited(AndroidServices.playJingle('game_over'));
+      }
       unawaited(AndroidServices.clearGame());
     }
     if (next.gameOver && !_recordCheckStarted) {
@@ -414,7 +434,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   void _act(String sound, bool Function() action) {
-    if (_paused || _snapshot?.gameOver == true) return;
+    if (_paused || _victoryPlayed || _snapshot?.gameOver == true) return;
     final changed = action();
     if (changed) {
       if (_soundEnabled) unawaited(AndroidServices.playEffect(sound));
@@ -436,6 +456,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   void _togglePause() {
+    if (_victoryPlayed || _snapshot?.gameOver == true) return;
     _manualPaused = !_manualPaused;
     final pause = _manualPaused || _lifecyclePaused;
     setState(() => _paused = pause);
@@ -544,13 +565,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             onPressed: () {
               setState(() => _soundEnabled = !_soundEnabled);
               unawaited(AndroidServices.setSoundEnabled(_soundEnabled));
-              if (_soundEnabled) {
+              if (_soundEnabled && !_victoryPlayed && !state.gameOver) {
                 if (_paused) {
                   unawaited(AndroidServices.resumeMusic());
                 } else {
                   unawaited(AndroidServices.playMusic(_musicForMode(state.mode)));
                 }
-              } else {
+              } else if (!_soundEnabled) {
                 unawaited(AndroidServices.stopMusic());
               }
             },
@@ -563,7 +584,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           ),
           IconButton(
             tooltip: _paused ? 'Continuar' : 'Pausar',
-            onPressed: _togglePause,
+            onPressed: (_victoryPlayed || state.gameOver) ? null : _togglePause,
             icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
           ),
         ],
@@ -631,7 +652,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
-                  state.gameOver ? 'FIN DE PARTIDA' : (_victoryPlayed ? '¡VICTORIA!' : 'PAUSA'),
+                  _victoryPlayed ? '¡VICTORIA!' : (state.gameOver ? 'FIN DE PARTIDA' : 'PAUSA'),
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(color: const Color(0xFF8DB9B2)),
                 ),
               ),
